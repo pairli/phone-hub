@@ -1,0 +1,14 @@
+services:
+  phone-hub:
+    build: .
+    container_name: phone-hub
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3001}:3001"
+    env_file:
+      - .env
+    environment:
+      - PORT=3001
+      - DB_PATH=/app/data/phone-hub.db
+    volumes:
+      - ./data:/app/data

@@ -1,0 +1,290 @@
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { api } from '@/lib/api';
+import type { Device, DeviceStatus, RackConfig, WifiNetwork } from '@/types';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+export interface PrefillSlot {
+  rackName: string;
+  row: number;
+  col: number;
+}
+
+interface DeviceFormDialogProps {
+  open: boolean;
+  editing: Device | null;
+  prefillSlot: PrefillSlot | null;
+  wifiList: WifiNetwork[];
+  racks: RackConfig[];
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}
+
+export function DeviceFormDialog({
+  open,
+  editing,
+  prefillSlot,
+  wifiList,
+  racks,
+  onClose,
+  onSaved,
+}: DeviceFormDialogProps) {
+  const [deviceCode, setDeviceCode] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [rackName, setRackName] = useState('1号手机架');
+  const [rowIndex, setRowIndex] = useState<string>('');
+  const [colIndex, setColIndex] = useState<string>('');
+  const [wifiId, setWifiId] = useState<string>('none');
+  const [model, setModel] = useState('');
+  const [status, setStatus] = useState<DeviceStatus>('online');
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const selectedRack = racks.find((r) => r.name === rackName) ?? racks[0];
+
+  useEffect(() => {
+    if (!open) return;
+    if (editing) {
+      setDeviceCode(editing.device_code);
+      setPhoneNumber(editing.phone_number);
+      setRackName(editing.rack_name);
+      setRowIndex(editing.row_index ? String(editing.row_index) : '');
+      setColIndex(editing.col_index ? String(editing.col_index) : '');
+      setWifiId(editing.wifi_id ? String(editing.wifi_id) : 'none');
+      setModel(editing.model);
+      setStatus(editing.status);
+      setNotes(editing.notes);
+    } else if (prefillSlot) {
+      setDeviceCode(`R${prefillSlot.row}-${String(prefillSlot.col).padStart(2, '0')}`);
+      setPhoneNumber('');
+      setRackName(prefillSlot.rackName);
+      setRowIndex(String(prefillSlot.row));
+      setColIndex(String(prefillSlot.col));
+      setWifiId(wifiList[0] ? String(wifiList[0].id) : 'none');
+      setModel('');
+      setStatus('online');
+      setNotes('');
+    } else {
+      setDeviceCode('');
+      setPhoneNumber('');
+      setRackName(racks[0]?.name || '1号手机架');
+      setRowIndex('');
+      setColIndex('');
+      setWifiId(wifiList[0] ? String(wifiList[0].id) : 'none');
+      setModel('');
+      setStatus('online');
+      setNotes('');
+    }
+  }, [open, editing, prefillSlot, racks, wifiList]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!deviceCode.trim()) {
+      toast.error('请填写设备编号');
+      return;
+    }
+
+    const rNum = rowIndex ? Number(rowIndex) : null;
+    const cNum = colIndex ? Number(colIndex) : null;
+    const shelfSlot =
+      rNum && cNum ? `${rNum}排-${String(cNum).padStart(2, '0')}` : '';
+
+    setSaving(true);
+    try {
+      const payload = {
+        device_code: deviceCode.trim(),
+        phone_number: phoneNumber.trim(),
+        rack_name: rackName.trim() || '1号手机架',
+        shelf_slot: shelfSlot,
+        row_index: rNum,
+        col_index: cNum,
+        wifi_id: wifiId === 'none' ? null : Number(wifiId),
+        model: model.trim(),
+        status,
+        notes: notes.trim(),
+      };
+
+      if (editing) {
+        await api.devices.update(editing.id, payload);
+        toast.success(`已更新设备 ${payload.device_code}`);
+      } else {
+        await api.devices.create(payload);
+        toast.success(`已添加设备 ${payload.device_code}`);
+      }
+      await onSaved();
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{editing ? '编辑手机设备' : '新增机架手机'}</DialogTitle>
+          <DialogDescription>
+            指定机架与排/列坐标后，手机会直接显示在实物机架看板的对应槽位上。
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="device_code">
+                设备编号 <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="device_code"
+                placeholder="例如：R1-08"
+                value={deviceCode}
+                onChange={(e) => setDeviceCode(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="phone_number">手机号</Label>
+              <Input
+                id="phone_number"
+                placeholder="例如：13800138001"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label>所在机架</Label>
+              <Select value={rackName} onValueChange={setRackName}>
+                <SelectTrigger>
+                  <SelectValue placeholder="选择机架" />
+                </SelectTrigger>
+                <SelectContent>
+                  {racks.map((r) => (
+                    <SelectItem key={r.id} value={r.name}>
+                      {r.name} ({r.rows}×{r.cols})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="row_index">
+                第几排（1-{selectedRack?.rows ?? 5}）
+              </Label>
+              <Input
+                id="row_index"
+                type="number"
+                min={1}
+                max={selectedRack?.rows ?? 20}
+                placeholder="如 1"
+                value={rowIndex}
+                onChange={(e) => setRowIndex(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="col_index">
+                第几列（1-{selectedRack?.cols ?? 9}）
+              </Label>
+              <Input
+                id="col_index"
+                type="number"
+                min={1}
+                max={selectedRack?.cols ?? 24}
+                placeholder="如 8"
+                value={colIndex}
+                onChange={(e) => setColIndex(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label>连接的 Wi-Fi</Label>
+              <Select value={wifiId} onValueChange={setWifiId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="选择 Wi-Fi" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">暂未绑定 Wi-Fi</SelectItem>
+                  {wifiList.map((w) => (
+                    <SelectItem key={w.id} value={String(w.id)}>
+                      {w.ssid} ({w.band})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>连接状态</Label>
+              <Select value={status} onValueChange={(v) => setStatus(v as DeviceStatus)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="online">在线正常</SelectItem>
+                  <SelectItem value="offline">断链 / 离线</SelectItem>
+                  <SelectItem value="maintenance">维护中</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="model">手机型号（可选）</Label>
+            <Input
+              id="model"
+              placeholder="例如：iPhone 8 Plus / Redmi Note 13"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="notes">备注</Label>
+            <Textarea
+              id="notes"
+              placeholder="例如：业务用途、SIM 卡状态、重连注意事项等"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              取消
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? '保存中...' : editing ? '保存修改' : '确认添加'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
