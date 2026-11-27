@@ -49,6 +49,7 @@ export function getDb(): DatabaseSync {
       wifi_id INTEGER REFERENCES wifi_networks(id) ON DELETE SET NULL,
       model TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'online' CHECK (status IN ('online', 'offline', 'maintenance')),
+      tonight_duty INTEGER NOT NULL DEFAULT 0,
       notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
@@ -68,6 +69,9 @@ export function getDb(): DatabaseSync {
   }
   if (!colNames.has('col_index')) {
     db.exec('ALTER TABLE devices ADD COLUMN col_index INTEGER');
+  }
+  if (!colNames.has('tonight_duty')) {
+    db.exec('ALTER TABLE devices ADD COLUMN tonight_duty INTEGER NOT NULL DEFAULT 0');
   }
 
   // Ensure at least one default rack exists if racks table is empty

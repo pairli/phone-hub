@@ -6,8 +6,10 @@ import {
   List,
   MoreHorizontal,
   Pencil,
+  PhoneCall,
   Plus,
   QrCode,
+  RotateCcw,
   Search,
   Smartphone,
   Trash2,
@@ -15,7 +17,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Device, DeviceStatus, RackConfig, WifiNetwork } from '@/types';
+import type { Device, RackConfig, WifiNetwork } from '@/types';
 import { copyText } from '@/lib/utils';
 import type { WifiReconnectTarget } from './WifiReconnectDialog';
 import { RackVisualView } from './RackVisualView';
@@ -65,30 +67,29 @@ interface DevicesViewProps {
   search: string;
   rackFilter: string;
   wifiFilter: string;
-  statusFilter: string;
+  dutyOnly: boolean;
+  tonightDutyCount: number;
   onSearchChange: (val: string) => void;
   onRackFilterChange: (val: string) => void;
   onWifiFilterChange: (val: string) => void;
-  onStatusFilterChange: (val: string) => void;
+  onDutyOnlyChange: (val: boolean) => void;
+  onClearAllDuty: () => Promise<void>;
+  onToggleDuty: (deviceId: number, tonightDuty: boolean) => Promise<void>;
   onAddDevice: () => void;
   onAddAtSlot: (rackName: string, row: number, col: number) => void;
+  onMoveDevice: (
+    deviceId: number,
+    targetRack: string,
+    targetRow: number,
+    targetCol: number
+  ) => Promise<void>;
   onAddRack: () => void;
   onEditRack: (rack: RackConfig) => void;
   onEditDevice: (device: Device) => void;
   onDeleteDevice: (device: Device) => Promise<void>;
-  onChangeStatus: (deviceId: number, status: DeviceStatus) => Promise<void>;
   onOpenWifiReconnect: (target: WifiReconnectTarget) => void;
   onOpenImportExport: () => void;
 }
-
-const STATUS_META: Record<
-  DeviceStatus,
-  { label: string; variant: 'success' | 'danger' | 'warning'; dot: string }
-> = {
-  online: { label: '在线正常', variant: 'success', dot: 'bg-emerald-500' },
-  offline: { label: '断链 / 离线', variant: 'danger', dot: 'bg-rose-500' },
-  maintenance: { label: '维护中', variant: 'warning', dot: 'bg-amber-500' },
-};
 
 export function DevicesView({
   allDevices,
@@ -99,24 +100,28 @@ export function DevicesView({
   search,
   rackFilter,
   wifiFilter,
-  statusFilter,
+  dutyOnly,
+  tonightDutyCount,
   onSearchChange,
   onRackFilterChange,
   onWifiFilterChange,
-  onStatusFilterChange,
+  onDutyOnlyChange,
+  onClearAllDuty,
+  onToggleDuty,
   onAddDevice,
   onAddAtSlot,
+  onMoveDevice,
   onAddRack,
   onEditRack,
   onEditDevice,
   onDeleteDevice,
-  onChangeStatus,
   onOpenWifiReconnect,
   onOpenImportExport,
 }: DevicesViewProps) {
   // Default to 1:1 physical rack visual view!
   const [viewMode, setViewMode] = useState<'rack' | 'table'>('rack');
   const [deletingDevice, setDeletingDevice] = useState<Device | null>(null);
+  const [confirmClearDuty, setConfirmClearDuty] = useState(false);
 
   const matchedDeviceIds = useMemo(
     () => new Set(devices.map((d) => d.id)),
@@ -141,7 +146,7 @@ export function DevicesView({
   }
 
   const hasFilters =
-    Boolean(search) || rackFilter !== 'all' || wifiFilter !== 'all' || statusFilter !== 'all';
+    Boolean(search) || rackFilter !== 'all' || wifiFilter !== 'all' || dutyOnly;
 
   return (
     <div className="space-y-4">
@@ -189,17 +194,34 @@ export function DevicesView({
                 </SelectContent>
               </Select>
 
-              <Select value={statusFilter} onValueChange={onStatusFilterChange}>
-                <SelectTrigger className="w-[130px]">
-                  <SelectValue placeholder="全部状态" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">全部状态</SelectItem>
-                  <SelectItem value="online">在线正常</SelectItem>
-                  <SelectItem value="offline">断链 / 离线</SelectItem>
-                  <SelectItem value="maintenance">维护中</SelectItem>
-                </SelectContent>
-              </Select>
+              <Button
+                type="button"
+                size="sm"
+                variant={dutyOnly ? 'default' : 'outline'}
+                onClick={() => onDutyOnlyChange(!dutyOnly)}
+                className={
+                  dutyOnly
+                    ? 'bg-violet-600 hover:bg-violet-700 text-white'
+                    : 'border-violet-200 text-violet-700 hover:bg-violet-50'
+                }
+              >
+                <PhoneCall className="h-3.5 w-3.5" />
+                今晚接听 ({tonightDutyCount})
+              </Button>
+
+              {tonightDutyCount > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="text-xs text-muted-foreground hover:text-violet-700"
+                  onClick={() => setConfirmClearDuty(true)}
+                  title="清空所有设备的「今晚接听」标记，方便新一天重新挑选"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  清空今晚标记
+                </Button>
+              )}
 
               {hasFilters && (
                 <Button
@@ -209,7 +231,7 @@ export function DevicesView({
                     onSearchChange('');
                     onRackFilterChange('all');
                     onWifiFilterChange('all');
-                    onStatusFilterChange('all');
+                    onDutyOnlyChange(false);
                   }}
                 >
                   重置筛选
@@ -260,11 +282,12 @@ export function DevicesView({
           racks={racks}
           allDevices={allDevices}
           matchedDeviceIds={matchedDeviceIds}
-          hasActiveFilters={Boolean(search) || wifiFilter !== 'all' || statusFilter !== 'all'}
+          hasActiveFilters={Boolean(search) || wifiFilter !== 'all' || dutyOnly}
           rackFilter={rackFilter}
           isAdmin={isAdmin}
           onSelectDevice={triggerReconnect}
           onAddAtSlot={onAddAtSlot}
+          onMoveDevice={onMoveDevice}
           onAddRack={onAddRack}
           onEditRack={onEditRack}
         />
@@ -292,156 +315,172 @@ export function DevicesView({
                 <TableHead>机架 / 坐标</TableHead>
                 <TableHead>手机号</TableHead>
                 <TableHead>连接 Wi-Fi（断链重连）</TableHead>
-                <TableHead>状态</TableHead>
+                <TableHead>今晚接听</TableHead>
                 <TableHead>机型 / 备注</TableHead>
                 {isAdmin && <TableHead className="text-right">操作</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {devices.map((device) => {
-                const statusMeta = STATUS_META[device.status];
-                return (
-                  <TableRow key={device.id}>
-                    <TableCell>
-                      <span className="font-mono font-semibold text-sm">
-                        {device.device_code}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="text-sm font-medium">{device.rack_name}</span>
-                        {device.shelf_slot && (
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {device.shelf_slot}
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {device.phone_number ? (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyPhone(device.phone_number)}
-                          className="group inline-flex items-center gap-1.5 font-mono text-sm hover:text-primary cursor-pointer"
-                          title="点击复制手机号"
-                        >
-                          <span>{device.phone_number}</span>
-                          <Copy className="h-3.5 w-3.5 opacity-0 group-hover:opacity-70 transition-opacity" />
-                        </button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">未填</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {device.wifi_ssid ? (
-                        <div className="flex items-center gap-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <Wifi className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                            <span className="font-medium text-sm truncate max-w-[160px]">
-                              {device.wifi_ssid}
-                            </span>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant={device.status === 'offline' ? 'default' : 'outline'}
-                            className="h-7 px-2.5 text-xs shrink-0"
-                            onClick={() => triggerReconnect(device)}
-                          >
-                            <QrCode className="h-3.5 w-3.5" />
-                            密码 / 扫码
-                          </Button>
-                        </div>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                          <WifiOff className="h-3.5 w-3.5" />
-                          未绑定
+              {devices.map((device) => (
+                <TableRow key={device.id}>
+                  <TableCell>
+                    <span className="font-mono font-semibold text-sm">
+                      {device.device_code}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-col">
+                      <span className="text-sm font-medium">{device.rack_name}</span>
+                      {device.shelf_slot && (
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {device.shelf_slot}
                         </span>
                       )}
-                    </TableCell>
-                    <TableCell>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    {device.phone_number ? (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyPhone(device.phone_number)}
+                        className="group inline-flex items-center gap-1.5 font-mono text-sm hover:text-primary cursor-pointer"
+                        title="点击复制手机号"
+                      >
+                        <span>{device.phone_number}</span>
+                        <Copy className="h-3.5 w-3.5 opacity-0 group-hover:opacity-70 transition-opacity" />
+                      </button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">未填</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {device.wifi_ssid ? (
+                      <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Wifi className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                          <span className="font-medium text-sm truncate max-w-[160px]">
+                            {device.wifi_ssid}
+                          </span>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2.5 text-xs shrink-0"
+                          onClick={() => triggerReconnect(device)}
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          密码 / 扫码
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        <WifiOff className="h-3.5 w-3.5" />
+                        未绑定
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void onToggleDuty(device.id, !Boolean(device.tonight_duty))
+                      }
+                      className="cursor-pointer"
+                      title={
+                        device.tonight_duty
+                          ? '点击取消「今晚接听」'
+                          : '点击标记为「今晚接听」'
+                      }
+                    >
+                      {device.tonight_duty ? (
+                        <Badge variant="duty" className="gap-1">
+                          <PhoneCall className="h-3 w-3" />
+                          今晚接听
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="gap-1 text-muted-foreground hover:border-violet-300 hover:text-violet-700"
+                        >
+                          <PhoneCall className="h-3 w-3" />
+                          设为接听
+                        </Badge>
+                      )}
+                    </button>
+                  </TableCell>
+                  <TableCell>
+                    <div className="max-w-[200px]">
+                      {device.model && (
+                        <div className="text-xs font-medium truncate">{device.model}</div>
+                      )}
+                      {device.notes && (
+                        <div
+                          className="text-xs text-muted-foreground truncate"
+                          title={device.notes}
+                        >
+                          {device.notes}
+                        </div>
+                      )}
+                      {!device.model && !device.notes && (
+                        <span className="text-xs text-muted-foreground">-</span>
+                      )}
+                    </div>
+                  </TableCell>
+                  {isAdmin && (
+                    <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <button type="button" className="cursor-pointer" title="点击切换设备状态">
-                            <Badge variant={statusMeta.variant}>
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`}
-                              />
-                              {statusMeta.label}
-                            </Badge>
-                          </button>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start">
-                          <DropdownMenuItem
-                            onClick={() => onChangeStatus(device.id, 'online')}
-                          >
-                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                            设为在线正常
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => onEditDevice(device)}>
+                            <Pencil className="h-4 w-4" />
+                            编辑设备
                           </DropdownMenuItem>
+                          <DropdownMenuSeparator />
                           <DropdownMenuItem
-                            onClick={() => onChangeStatus(device.id, 'offline')}
+                            className="text-destructive focus:text-destructive"
+                            onClick={() => setDeletingDevice(device)}
                           >
-                            <span className="h-2 w-2 rounded-full bg-rose-500" />
-                            标记断链 / 离线
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => onChangeStatus(device.id, 'maintenance')}
-                          >
-                            <span className="h-2 w-2 rounded-full bg-amber-500" />
-                            标记维护中
+                            <Trash2 className="h-4 w-4" />
+                            删除设备
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
-                    <TableCell>
-                      <div className="max-w-[200px]">
-                        {device.model && (
-                          <div className="text-xs font-medium truncate">{device.model}</div>
-                        )}
-                        {device.notes && (
-                          <div
-                            className="text-xs text-muted-foreground truncate"
-                            title={device.notes}
-                          >
-                            {device.notes}
-                          </div>
-                        )}
-                        {!device.model && !device.notes && (
-                          <span className="text-xs text-muted-foreground">-</span>
-                        )}
-                      </div>
-                    </TableCell>
-                    {isAdmin && (
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => onEditDevice(device)}>
-                              <Pencil className="h-4 w-4" />
-                              编辑设备
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-destructive focus:text-destructive"
-                              onClick={() => setDeletingDevice(device)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                              删除设备
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                );
-              })}
+                  )}
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
         </Card>
       )}
+
+      {/* Clear Tonight Duty confirmation */}
+      <AlertDialog open={confirmClearDuty} onOpenChange={setConfirmClearDuty}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>清空所有「今晚接听」标记？</AlertDialogTitle>
+            <AlertDialogDescription>
+              当前共有 {tonightDutyCount} 台手机被标记为「今晚接听」，清空后可重新挑选新一轮需要晚间接听的设备（不影响设备本身在线状态）。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-violet-600 hover:bg-violet-700 text-white"
+              onClick={async () => {
+                await onClearAllDuty();
+                setConfirmClearDuty(false);
+              }}
+            >
+              确认清空
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete confirmation */}
       <AlertDialog

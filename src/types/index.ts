@@ -45,6 +45,7 @@ export interface Device {
   wifi_id: number | null;
   model: string;
   status: DeviceStatus;
+  tonight_duty: number | boolean;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -60,6 +61,8 @@ export interface DashboardStats {
   online_devices: number;
   offline_devices: number;
   maintenance_devices: number;
+  tonight_duty_devices: number;
+  tonight_duty_offline: number;
   total_racks: number;
   total_slots: number;
   total_wifi: number;
@@ -75,6 +78,7 @@ export interface ImportPreviewRow {
   wifi_password: string;
   model: string;
   status: DeviceStatus;
+  tonight_duty: number | boolean;
   notes: string;
   error?: string;
 }

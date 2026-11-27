@@ -103,12 +103,19 @@ export const api = {
   },
 
   devices: {
-    list: (params?: { q?: string; rack?: string; wifi_id?: string; status?: string }) => {
+    list: (params?: {
+      q?: string;
+      rack?: string;
+      wifi_id?: string;
+      status?: string;
+      duty?: boolean;
+    }) => {
       const qs = new URLSearchParams();
       if (params?.q) qs.set('q', params.q);
       if (params?.rack && params.rack !== 'all') qs.set('rack', params.rack);
       if (params?.wifi_id && params.wifi_id !== 'all') qs.set('wifi_id', params.wifi_id);
       if (params?.status && params.status !== 'all') qs.set('status', params.status);
+      if (params?.duty) qs.set('duty', '1');
       const query = qs.toString();
       return request<{ items: Device[]; racks: string[] }>(
         `/api/devices${query ? `?${query}` : ''}`
@@ -154,10 +161,34 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       }),
+    updateDuty: (id: number, tonight_duty: boolean) =>
+      request<{ item: Device }>(`/api/devices/${id}/duty`, {
+        method: 'PATCH',
+        body: JSON.stringify({ tonight_duty }),
+      }),
+    clearAllDuty: () =>
+      request<{ ok: boolean; clearedCount: number }>('/api/devices/duty/clear', {
+        method: 'POST',
+      }),
     updateWifi: (id: number, wifi_id: number | null) =>
       request<{ item: Device }>(`/api/devices/${id}/wifi`, {
         method: 'PATCH',
         body: JSON.stringify({ wifi_id }),
+      }),
+    movePosition: (
+      id: number,
+      payload: { rack_name: string; row_index: number; col_index: number }
+    ) =>
+      request<{
+        ok: boolean;
+        swapped: boolean;
+        movedCode: string;
+        swappedWithCode: string | null;
+        targetRack: string;
+        targetSlot: string;
+      }>(`/api/devices/${id}/position`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
       }),
     remove: (id: number) =>
       request<{ ok: boolean }>(`/api/devices/${id}`, { method: 'DELETE' }),

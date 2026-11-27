@@ -30,6 +30,7 @@ const SELECT_DEVICE_SQL = `
     d.wifi_id,
     d.model,
     d.status,
+    d.tonight_duty,
     d.notes,
     d.created_at,
     d.updated_at,
@@ -73,6 +74,7 @@ deviceRoutes.get('/', (c) => {
   const rack = (c.req.query('rack') ?? '').trim();
   const wifiId = (c.req.query('wifi_id') ?? '').trim();
   const status = (c.req.query('status') ?? '').trim();
+  const duty = (c.req.query('duty') ?? '').trim();
 
   const clauses: string[] = [];
   const params: (string | number)[] = [];
@@ -108,6 +110,10 @@ deviceRoutes.get('/', (c) => {
   if (status && status !== 'all') {
     clauses.push('d.status = ?');
     params.push(status);
+  }
+
+  if (duty === '1' || duty === 'true') {
+    clauses.push('d.tonight_duty = 1');
   }
 
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -159,6 +165,7 @@ deviceRoutes.get('/export', async (c) => {
       wifi_security_type: String(r.wifi_security_type ?? 'WPA'),
       model: String(r.model ?? ''),
       status: String(r.status ?? 'online'),
+      tonight_duty: Boolean(r.tonight_duty),
       notes: String(r.notes ?? ''),
     }));
   }
@@ -533,6 +540,38 @@ deviceRoutes.patch('/:id/status', async (c) => {
   return c.json({ item: updated });
 });
 
+deviceRoutes.post('/duty/clear', (c) => {
+  const db = getDb();
+  const result = db
+    .prepare(
+      `UPDATE devices SET tonight_duty = 0, updated_at = datetime('now', 'localtime') WHERE tonight_duty = 1`
+    )
+    .run();
+  return c.json({ ok: true, clearedCount: Number(result.changes) });
+});
+
+deviceRoutes.patch('/:id/duty', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id)) return c.json({ error: '无效的设备 ID' }, 400);
+
+  const body = await c.req.json<{ tonight_duty?: boolean | number }>();
+  const dutyVal = body.tonight_duty ? 1 : 0;
+
+  const db = getDb();
+  const result = db
+    .prepare(
+      `UPDATE devices SET tonight_duty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
+    )
+    .run(dutyVal, id);
+
+  if (result.changes === 0) {
+    return c.json({ error: '未找到该设备' }, 404);
+  }
+
+  const updated = db.prepare(`${SELECT_DEVICE_SQL} WHERE d.id = ?`).get(id);
+  return c.json({ item: updated });
+});
+
 deviceRoutes.patch('/:id/wifi', async (c) => {
   const id = Number(c.req.param('id'));
   if (!Number.isInteger(id)) return c.json({ error: '无效的设备 ID' }, 400);
@@ -567,6 +606,109 @@ deviceRoutes.patch('/:id/wifi', async (c) => {
 
   const updated = db.prepare(`${SELECT_DEVICE_SQL} WHERE d.id = ?`).get(id);
   return c.json({ item: updated });
+});
+
+deviceRoutes.patch('/:id/position', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id)) return c.json({ error: '无效的设备 ID' }, 400);
+
+  const body = await c.req.json<{
+    rack_name?: string;
+    row_index?: number | null;
+    col_index?: number | null;
+  }>();
+
+  const targetRack = (body.rack_name ?? '').trim();
+  const targetRow = Number(body.row_index);
+  const targetCol = Number(body.col_index);
+
+  if (
+    !targetRack ||
+    !Number.isInteger(targetRow) ||
+    targetRow < 1 ||
+    !Number.isInteger(targetCol) ||
+    targetCol < 1
+  ) {
+    return c.json({ error: '请提供有效的目标机架和排/列坐标' }, 400);
+  }
+
+  const db = getDb();
+  const source = db
+    .prepare(
+      'SELECT id, device_code, rack_name, row_index, col_index FROM devices WHERE id = ?'
+    )
+    .get(id) as
+    | {
+        id: number;
+        device_code: string;
+        rack_name: string;
+        row_index: number | null;
+        col_index: number | null;
+      }
+    | undefined;
+
+  if (!source) {
+    return c.json({ error: '未找到该设备' }, 404);
+  }
+
+  ensureRackExists(db, targetRack);
+
+  if (
+    source.rack_name === targetRack &&
+    source.row_index === targetRow &&
+    source.col_index === targetCol
+  ) {
+    return c.json({
+      ok: true,
+      swapped: false,
+      movedCode: source.device_code,
+    });
+  }
+
+  const occupant = db
+    .prepare(
+      'SELECT id, device_code FROM devices WHERE rack_name = ? AND row_index = ? AND col_index = ? AND id != ?'
+    )
+    .get(targetRack, targetRow, targetCol, id) as
+    | { id: number; device_code: string }
+    | undefined;
+
+  const targetSlotLabel = formatSlotLabel(targetRow, targetCol);
+  const sourceSlotLabel = formatSlotLabel(source.row_index, source.col_index);
+
+  const updatePos = db.prepare(`
+    UPDATE devices
+    SET rack_name = ?, row_index = ?, col_index = ?, shelf_slot = ?,
+        updated_at = datetime('now', 'localtime')
+    WHERE id = ?
+  `);
+
+  db.exec('BEGIN');
+  try {
+    if (occupant) {
+      updatePos.run(
+        source.rack_name,
+        source.row_index,
+        source.col_index,
+        sourceSlotLabel,
+        occupant.id
+      );
+    }
+    updatePos.run(targetRack, targetRow, targetCol, targetSlotLabel, source.id);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  return c.json({
+    ok: true,
+    swapped: Boolean(occupant),
+    movedCode: source.device_code,
+    swappedWithCode: occupant?.device_code ?? null,
+    targetRack,
+    targetSlot: targetSlotLabel,
+  });
 });
 
 deviceRoutes.delete('/:id', requireAdmin, (c) => {

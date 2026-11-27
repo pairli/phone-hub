@@ -37,7 +37,9 @@ app.get('/api/stats', requireAuth, (c) => {
         COUNT(*) AS total_devices,
         SUM(CASE WHEN status = 'online' THEN 1 ELSE 0 END) AS online_devices,
         SUM(CASE WHEN status = 'offline' THEN 1 ELSE 0 END) AS offline_devices,
-        SUM(CASE WHEN status = 'maintenance' THEN 1 ELSE 0 END) AS maintenance_devices
+        SUM(CASE WHEN status = 'maintenance' THEN 1 ELSE 0 END) AS maintenance_devices,
+        SUM(CASE WHEN tonight_duty = 1 THEN 1 ELSE 0 END) AS tonight_duty_devices,
+        SUM(CASE WHEN tonight_duty = 1 AND status = 'offline' THEN 1 ELSE 0 END) AS tonight_duty_offline
       FROM devices
     `
     )
@@ -56,6 +58,8 @@ app.get('/api/stats', requireAuth, (c) => {
     online_devices: deviceStats.online_devices ?? 0,
     offline_devices: deviceStats.offline_devices ?? 0,
     maintenance_devices: deviceStats.maintenance_devices ?? 0,
+    tonight_duty_devices: deviceStats.tonight_duty_devices ?? 0,
+    tonight_duty_offline: deviceStats.tonight_duty_offline ?? 0,
     total_racks: rackStats.total_racks ?? 0,
     total_slots: rackStats.total_slots ?? 0,
     total_wifi: wifiCount,

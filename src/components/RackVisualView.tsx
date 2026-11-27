@@ -1,12 +1,13 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
+  ArrowLeftRight,
+  GripHorizontal,
+  PhoneCall,
   Plus,
   Settings2,
   Smartphone,
   Wifi,
   WifiOff,
-  Wrench,
 } from 'lucide-react';
 import type { Device, RackConfig } from '@/types';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +23,12 @@ interface RackVisualViewProps {
   isAdmin: boolean;
   onSelectDevice: (device: Device) => void;
   onAddAtSlot: (rackName: string, row: number, col: number) => void;
+  onMoveDevice: (
+    deviceId: number,
+    targetRack: string,
+    targetRow: number,
+    targetCol: number
+  ) => Promise<void>;
   onAddRack: () => void;
   onEditRack: (rack: RackConfig) => void;
 }
@@ -39,15 +46,86 @@ export function RackVisualView({
   isAdmin,
   onSelectDevice,
   onAddAtSlot,
+  onMoveDevice,
   onAddRack,
   onEditRack,
 }: RackVisualViewProps) {
+  const [draggingId, setDraggingId] = useState<number | null>(null);
+  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
+
   const visibleRacks = useMemo(() => {
     if (rackFilter && rackFilter !== 'all') {
       return racks.filter((r) => r.name === rackFilter);
     }
     return racks;
   }, [racks, rackFilter]);
+
+  function handleDragStart(e: React.DragEvent, device: Device) {
+    if (moving) {
+      e.preventDefault();
+      return;
+    }
+    setDraggingId(device.id);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(device.id));
+  }
+
+  function handleDragOver(e: React.DragEvent, slotKey: string) {
+    if (draggingId === null) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverKey !== slotKey) {
+      setDragOverKey(slotKey);
+    }
+  }
+
+  function handleDragLeave(e: React.DragEvent, slotKey: string) {
+    const related = e.relatedTarget as Node | null;
+    if (related && e.currentTarget.contains(related)) return;
+    if (dragOverKey === slotKey) {
+      setDragOverKey(null);
+    }
+  }
+
+  async function handleDrop(
+    e: React.DragEvent,
+    targetRack: string,
+    targetRow: number,
+    targetCol: number
+  ) {
+    e.preventDefault();
+    setDragOverKey(null);
+    if (moving) return;
+
+    const rawId = e.dataTransfer.getData('text/plain');
+    const sourceId = draggingId ?? (rawId ? Number(rawId) : null);
+    setDraggingId(null);
+
+    if (!sourceId || !Number.isInteger(sourceId)) return;
+
+    const sourceDevice = allDevices.find((d) => d.id === sourceId);
+    if (
+      sourceDevice &&
+      sourceDevice.rack_name === targetRack &&
+      sourceDevice.row_index === targetRow &&
+      sourceDevice.col_index === targetCol
+    ) {
+      return;
+    }
+
+    setMoving(true);
+    try {
+      await onMoveDevice(sourceId, targetRack, targetRow, targetCol);
+    } finally {
+      setMoving(false);
+    }
+  }
+
+  function handleDragEnd() {
+    setDraggingId(null);
+    setDragOverKey(null);
+  }
 
   return (
     <div className="space-y-6">
@@ -56,20 +134,20 @@ export function RackVisualView({
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">图例：</span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            在线正常
+            <span className="h-2.5 w-2.5 rounded-xs border-2 border-zinc-800 bg-white" />
+            在位手机
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
-            断链待重连
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-            维护中
+          <span className="inline-flex items-center gap-1 rounded-md bg-violet-100 px-1.5 py-0.5 text-violet-700 font-medium">
+            <PhoneCall className="h-3 w-3" />
+            今晚接听
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-xs border border-dashed border-zinc-400 bg-zinc-100" />
-            空槽位{isAdmin ? '（点击直接录入）' : ''}
+            空槽位{isAdmin ? '（点击录入 / 拖入移动）' : '（可拖入移动）'}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-blue-700 font-medium">
+            <ArrowLeftRight className="h-3 w-3" />
+            拖拽手机可移动槽位或互换位置
           </span>
         </div>
 
@@ -102,7 +180,7 @@ export function RackVisualView({
         }
 
         const totalSlots = rack.rows * rack.cols;
-        const offlineCount = rackDevices.filter((d) => d.status === 'offline').length;
+        const dutyCount = rackDevices.filter((d) => Boolean(d.tonight_duty)).length;
         const colsArray = Array.from({ length: rack.cols }, (_, i) => i + 1);
         const rowsArray = Array.from({ length: rack.rows }, (_, i) => i + 1);
 
@@ -123,10 +201,10 @@ export function RackVisualView({
                     <Badge variant="secondary" className="font-mono text-[11px]">
                       已挂载 {rackDevices.length} / {totalSlots}
                     </Badge>
-                    {offlineCount > 0 && (
-                      <Badge variant="danger" className="gap-1">
-                        <AlertTriangle className="h-3 w-3" />
-                        {offlineCount} 台断链
+                    {dutyCount > 0 && (
+                      <Badge variant="duty" className="gap-1">
+                        <PhoneCall className="h-3 w-3" />
+                        今晚接听 {dutyCount} 台
                       </Badge>
                     )}
                   </div>
@@ -206,31 +284,41 @@ export function RackVisualView({
 
                       {/* Slots across row */}
                       {colsArray.map((col) => {
+                        const slotKey = `${rack.name}::${row}-${col}`;
                         const device = slotMap.get(`${row}-${col}`);
+                        const isDragOver = dragOverKey === slotKey;
 
                         if (!device) {
                           return (
                             <button
                               key={col}
                               type="button"
-                              disabled={!isAdmin}
                               onClick={() => isAdmin && onAddAtSlot(rack.name, row, col)}
+                              onDragOver={(e) => handleDragOver(e, slotKey)}
+                              onDragLeave={(e) => handleDragLeave(e, slotKey)}
+                              onDrop={(e) => void handleDrop(e, rack.name, row, col)}
                               className={cn(
                                 'group relative flex min-h-[126px] flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300/90 bg-white/45 p-2 text-center transition-all',
                                 isAdmin
                                   ? 'hover:border-zinc-500 hover:bg-white hover:shadow-xs cursor-pointer'
-                                  : 'cursor-default opacity-65'
+                                  : 'cursor-default opacity-75',
+                                isDragOver &&
+                                  'border-2 border-blue-500 bg-blue-50/85 opacity-100 scale-[1.02] shadow-sm'
                               )}
                               title={
                                 isAdmin
-                                  ? `点击在 ${rack.name} ${row}排-${col}列 录入新手机`
-                                  : `${row}排-${col}列 空位`
+                                  ? `点击在 ${rack.name} ${row}排-${col}列 录入新手机，或拖入已有手机`
+                                  : `${row}排-${col}列 空位（可将手机拖到此位）`
                               }
                             >
                               <span className="font-mono text-[10px] text-zinc-400">
                                 {row}-{String(col).padStart(2, '0')}
                               </span>
-                              {isAdmin ? (
+                              {isDragOver ? (
+                                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-medium text-white">
+                                  放到此位
+                                </span>
+                              ) : isAdmin ? (
                                 <span className="mt-1.5 inline-flex items-center gap-0.5 rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] text-zinc-500 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                                   <Plus className="h-3 w-3" />
                                   空位
@@ -244,46 +332,63 @@ export function RackVisualView({
 
                         const isMatched = matchedDeviceIds.has(device.id);
                         const isDimmed = hasActiveFilters && !isMatched;
-                        const isOffline = device.status === 'offline';
-                        const isMaint = device.status === 'maintenance';
+                        const isDuty = Boolean(device.tonight_duty);
+                        const isDraggingSelf = draggingId === device.id;
+                        const isSwapTarget = isDragOver && !isDraggingSelf;
 
                         return (
                           <button
                             key={col}
                             type="button"
+                            draggable={!moving}
+                            onDragStart={(e) => handleDragStart(e, device)}
+                            onDragOver={(e) => handleDragOver(e, slotKey)}
+                            onDragLeave={(e) => handleDragLeave(e, slotKey)}
+                            onDrop={(e) => void handleDrop(e, rack.name, row, col)}
+                            onDragEnd={handleDragEnd}
                             onClick={() => onSelectDevice(device)}
                             className={cn(
-                              'group relative flex min-h-[126px] flex-col justify-between rounded-xl border-2 bg-white p-2 text-left transition-all cursor-pointer shadow-xs hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                              isOffline
-                                ? 'border-rose-400 bg-rose-50/40 ring-1 ring-rose-200'
-                                : isMaint
-                                  ? 'border-amber-400 bg-amber-50/40'
-                                  : 'border-zinc-800/85 hover:border-zinc-950',
+                              'group relative flex min-h-[126px] flex-col justify-between rounded-xl border-2 bg-white p-2 text-left transition-all shadow-xs hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none cursor-grab active:cursor-grabbing',
+                              isDuty
+                                ? 'border-violet-500 bg-violet-50/35 ring-1 ring-violet-200 hover:border-violet-600'
+                                : 'border-zinc-800/85 hover:border-zinc-950',
                               hasActiveFilters &&
                                 isMatched &&
                                 'ring-2 ring-blue-500 ring-offset-1',
-                              isDimmed && 'opacity-25 scale-[0.98]'
+                              isDimmed && 'opacity-25 scale-[0.98]',
+                              isDraggingSelf && 'opacity-35 scale-95 border-dashed',
+                              isSwapTarget &&
+                                'border-blue-500 ring-2 ring-blue-500 ring-offset-1 bg-blue-50/70 scale-[1.02]'
                             )}
-                            title={`${device.device_code} · 点击查看手机号与 Wi-Fi 扫码重连`}
+                            title={`${device.device_code}${isDuty ? ' [今晚接听]' : ''} · 点击查看 Wi-Fi/扫码重连，拖动可移动或互换机位`}
                           >
-                            {/* Phone top speaker notch cue */}
-                            <div className="mx-auto mb-1 h-1 w-6 rounded-full bg-zinc-200" />
+                            {/* Swap indicator overlay while hovering another phone */}
+                            {isSwapTarget && (
+                              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[10px] bg-blue-600/15 backdrop-blur-[1px]">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm">
+                                  <ArrowLeftRight className="h-3 w-3" />
+                                  互换位置
+                                </span>
+                              </div>
+                            )}
 
-                            {/* Header: Device Code + Status Dot */}
+                            {/* Phone top drag grip / Tonight Duty ribbon */}
+                            {isDuty ? (
+                              <div className="mb-1 flex items-center justify-center gap-1 rounded-md bg-violet-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                                <PhoneCall className="h-2.5 w-2.5 shrink-0" />
+                                <span>今晚接听</span>
+                              </div>
+                            ) : (
+                              <div className="mx-auto mb-1 flex items-center justify-center">
+                                <GripHorizontal className="h-3 w-4 text-zinc-300 group-hover:text-zinc-500 transition-colors" />
+                              </div>
+                            )}
+
+                            {/* Header: Device Code */}
                             <div className="flex items-center justify-between gap-1">
                               <span className="font-mono text-xs font-bold tracking-tight text-zinc-900 truncate">
                                 {device.device_code}
                               </span>
-                              <span
-                                className={cn(
-                                  'h-2 w-2 rounded-full shrink-0',
-                                  isOffline
-                                    ? 'bg-rose-500 animate-pulse'
-                                    : isMaint
-                                      ? 'bg-amber-500'
-                                      : 'bg-emerald-500'
-                                )}
-                              />
                             </div>
 
                             {/* Phone number */}
@@ -304,19 +409,15 @@ export function RackVisualView({
                             <div
                               className={cn(
                                 'mt-auto flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-medium',
-                                isOffline
-                                  ? 'bg-rose-100 text-rose-700'
-                                  : device.wifi_ssid
-                                    ? 'bg-zinc-100 text-zinc-700 group-hover:bg-zinc-900 group-hover:text-white transition-colors'
-                                    : 'bg-zinc-100/70 text-zinc-400'
+                                device.wifi_ssid
+                                  ? 'bg-zinc-100 text-zinc-700 group-hover:bg-zinc-900 group-hover:text-white transition-colors'
+                                  : 'bg-zinc-100/70 text-zinc-400'
                               )}
                             >
-                              {isOffline ? (
-                                <WifiOff className="h-3 w-3 shrink-0" />
-                              ) : isMaint ? (
-                                <Wrench className="h-3 w-3 shrink-0" />
-                              ) : (
+                              {device.wifi_ssid ? (
                                 <Wifi className="h-3 w-3 shrink-0" />
+                              ) : (
+                                <WifiOff className="h-3 w-3 shrink-0" />
                               )}
                               <span className="truncate">
                                 {device.wifi_ssid || '未绑定'}
@@ -334,21 +435,25 @@ export function RackVisualView({
               </div>
             </div>
 
-            {/* Unplaced devices fallback */}
+            {/* Unplaced devices fallback (draggable into rack slots too!) */}
             {unplaced.length > 0 && (
               <div className="border-t border-zinc-200 bg-white/80 px-4 py-3 sm:px-5">
                 <p className="text-xs font-medium text-muted-foreground mb-2">
-                  未分配具体排/列坐标的设备（{unplaced.length} 台）
+                  未分配具体排/列坐标的设备（{unplaced.length} 台，可直接拖入上方槽位）
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {unplaced.map((d) => (
                     <button
                       key={d.id}
                       type="button"
+                      draggable={!moving}
+                      onDragStart={(e) => handleDragStart(e, d)}
+                      onDragEnd={handleDragEnd}
                       onClick={() => onSelectDevice(d)}
                       className={cn(
-                        'inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-1.5 text-xs hover:border-zinc-900 cursor-pointer',
-                        hasActiveFilters && !matchedDeviceIds.has(d.id) && 'opacity-30'
+                        'inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-1.5 text-xs hover:border-zinc-900 select-none cursor-grab active:cursor-grabbing',
+                        hasActiveFilters && !matchedDeviceIds.has(d.id) && 'opacity-30',
+                        draggingId === d.id && 'opacity-40 border-dashed'
                       )}
                     >
                       <Smartphone className="h-3.5 w-3.5 text-muted-foreground" />

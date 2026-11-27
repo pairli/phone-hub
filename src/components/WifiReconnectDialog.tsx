@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react';
 import {
   Check,
-  CheckCircle2,
   Copy,
   Eye,
   EyeOff,
   MapPin,
   Pencil,
+  PhoneCall,
   QrCode,
   Smartphone,
+  Trash2,
   Wifi,
   WifiOff,
-  Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Device, DeviceStatus, WifiNetwork, WifiSecurityType } from '@/types';
+import type { Device, WifiNetwork, WifiSecurityType } from '@/types';
 import { generateWifiQrDataUrl } from '@/lib/wifi-qr';
 import { copyText } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Separator } from '@/components/ui/separator';
 
 export interface WifiReconnectTarget {
@@ -51,47 +61,29 @@ interface WifiReconnectDialogProps {
   wifiList: WifiNetwork[];
   isAdmin: boolean;
   onClose: () => void;
-  onChangeStatus?: (deviceId: number, status: DeviceStatus) => Promise<Device | null>;
+  onToggleDuty?: (deviceId: number, tonightDuty: boolean) => Promise<Device | null>;
   onChangeWifi?: (deviceId: number, wifiId: number | null) => Promise<Device | null>;
   onEditDevice?: (device: Device) => void;
+  onDeleteDevice?: (device: Device) => Promise<void>;
 }
-
-const STATUS_BUTTONS: Array<{
-  value: DeviceStatus;
-  label: string;
-  activeClass: string;
-}> = [
-  {
-    value: 'online',
-    label: '在线正常',
-    activeClass: 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600',
-  },
-  {
-    value: 'offline',
-    label: '断链 / 离线',
-    activeClass: 'bg-rose-600 hover:bg-rose-700 text-white border-rose-600',
-  },
-  {
-    value: 'maintenance',
-    label: '维护中',
-    activeClass: 'bg-amber-500 hover:bg-amber-600 text-white border-amber-500',
-  },
-];
 
 export function WifiReconnectDialog({
   target,
   wifiList,
   isAdmin,
   onClose,
-  onChangeStatus,
+  onToggleDuty,
   onChangeWifi,
   onEditDevice,
+  onDeleteDevice,
 }: WifiReconnectDialogProps) {
   const [qrUrl, setQrUrl] = useState<string>('');
   const [showPwd, setShowPwd] = useState(false);
   const [copiedField, setCopiedField] = useState<'phone' | 'ssid' | 'password' | null>(null);
-  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [updatingDuty, setUpdatingDuty] = useState(false);
   const [updatingWifi, setUpdatingWifi] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const device = target?.device;
 
@@ -128,13 +120,13 @@ export function WifiReconnectDialog({
     }
   }
 
-  async function handleStatus(status: DeviceStatus) {
-    if (!device || !onChangeStatus || device.status === status) return;
-    setUpdatingStatus(true);
+  async function handleDutyToggle() {
+    if (!device || !onToggleDuty) return;
+    setUpdatingDuty(true);
     try {
-      await onChangeStatus(device.id, status);
+      await onToggleDuty(device.id, !Boolean(device.tonight_duty));
     } finally {
-      setUpdatingStatus(false);
+      setUpdatingDuty(false);
     }
   }
 
@@ -164,6 +156,12 @@ export function WifiReconnectDialog({
                     {device.rack_name} · {device.shelf_slot}
                   </Badge>
                 )}
+                {Boolean(device.tonight_duty) && (
+                  <Badge variant="duty" className="gap-1">
+                    <PhoneCall className="h-3 w-3" />
+                    今晚接听
+                  </Badge>
+                )}
               </>
             ) : (
               <>
@@ -174,7 +172,7 @@ export function WifiReconnectDialog({
           </DialogTitle>
           <DialogDescription>
             {device
-              ? '可随时标记设备状态、切换该机当前连接的 Wi-Fi，并查看对应密码或扫码重连'
+              ? '可标记是否「今晚接听」、切换该机当前连接的 Wi-Fi，并查看密码或扫码重连'
               : '使用手机相机或系统 Wi-Fi 扫一扫直接连接'}
           </DialogDescription>
         </DialogHeader>
@@ -212,28 +210,26 @@ export function WifiReconnectDialog({
                 )}
 
                 <div className="border-t pt-2.5 space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">标记设备状态</Label>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {STATUS_BUTTONS.map((btn) => {
-                      const active = device.status === btn.value;
-                      return (
-                        <Button
-                          key={btn.value}
-                          type="button"
-                          size="sm"
-                          variant={active ? 'default' : 'outline'}
-                          disabled={updatingStatus}
-                          onClick={() => handleStatus(btn.value)}
-                          className={`h-8 text-xs ${active ? btn.activeClass : ''}`}
-                        >
-                          {btn.value === 'online' && <CheckCircle2 className="h-3.5 w-3.5" />}
-                          {btn.value === 'offline' && <WifiOff className="h-3.5 w-3.5" />}
-                          {btn.value === 'maintenance' && <Wrench className="h-3.5 w-3.5" />}
-                          {btn.label}
-                        </Button>
-                      );
-                    })}
-                  </div>
+                  <Label className="text-xs text-muted-foreground">
+                    晚间接听重点关注（每天可自由标记或一键清空）
+                  </Label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={device.tonight_duty ? 'default' : 'outline'}
+                    disabled={updatingDuty}
+                    onClick={handleDutyToggle}
+                    className={`w-full h-8 text-xs justify-center ${
+                      device.tonight_duty
+                        ? 'bg-violet-600 hover:bg-violet-700 text-white'
+                        : 'border-violet-200 text-violet-700 hover:bg-violet-50'
+                    }`}
+                  >
+                    <PhoneCall className="h-3.5 w-3.5" />
+                    {device.tonight_duty
+                      ? '已标记为「今晚接听」· 点击取消'
+                      : '标记为「今晚接听」（重点关注）'}
+                  </Button>
                 </div>
 
                 <div className="border-t pt-2.5 space-y-1.5">
@@ -371,22 +367,35 @@ export function WifiReconnectDialog({
               </div>
             )}
 
-            {/* Admin-only full edit action */}
+            {/* Admin-only edit & delete actions */}
             {isAdmin && device && (
               <>
                 <Separator />
                 <DialogFooter className="sm:justify-between">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      onClose();
-                      onEditDevice?.(device);
-                    }}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    编辑设备信息
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        onClose();
+                        onEditDevice?.(device);
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      编辑设备
+                    </Button>
+                    {onDeleteDevice && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => setConfirmDeleteOpen(true)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        删除设备
+                      </Button>
+                    )}
+                  </div>
                   <Button variant="ghost" size="sm" onClick={onClose}>
                     完成
                   </Button>
@@ -396,6 +405,36 @@ export function WifiReconnectDialog({
           </div>
         )}
       </DialogContent>
+
+      <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除设备「{device?.device_code}」？</AlertDialogTitle>
+            <AlertDialogDescription>
+              将永久移除该机位上的手机记录（手机号：{device?.phone_number || '未填'}），删除后该槽位会恢复为空位，此操作无法撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={async () => {
+                if (!device || !onDeleteDevice) return;
+                setDeleting(true);
+                try {
+                  await onDeleteDevice(device);
+                  setConfirmDeleteOpen(false);
+                  onClose();
+                } finally {
+                  setDeleting(false);
+                }
+              }}
+            >
+              {deleting ? '删除中...' : '确认删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

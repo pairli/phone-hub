@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
   LogOut,
+  PhoneCall,
   RefreshCw,
   Shield,
   Smartphone,
@@ -14,7 +13,6 @@ import type {
   AuthState,
   DashboardStats,
   Device,
-  DeviceStatus,
   RackConfig,
   UserRole,
   WifiNetwork,
@@ -51,7 +49,7 @@ export function App() {
   const [search, setSearch] = useState('');
   const [rackFilter, setRackFilter] = useState('all');
   const [wifiFilter, setWifiFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [dutyOnly, setDutyOnly] = useState(false);
 
   // Dialog states
   const [deviceDialogOpen, setDeviceDialogOpen] = useState(false);
@@ -90,7 +88,7 @@ export function App() {
             q: search,
             rack: rackFilter,
             wifi_id: wifiFilter,
-            status: statusFilter,
+            duty: dutyOnly,
           }),
         ]);
       setStats(statsRes);
@@ -103,7 +101,7 @@ export function App() {
     } finally {
       setLoadingData(false);
     }
-  }, [auth.authenticated, search, rackFilter, wifiFilter, statusFilter]);
+  }, [auth.authenticated, search, rackFilter, wifiFilter, dutyOnly]);
 
   useEffect(() => {
     if (!auth.authenticated) return;
@@ -127,10 +125,14 @@ export function App() {
     toast.info('已退出登录');
   }
 
-  async function handleChangeStatus(deviceId: number, status: DeviceStatus) {
+  async function handleToggleDuty(deviceId: number, tonightDuty: boolean) {
     try {
-      const res = await api.devices.updateStatus(deviceId, status);
-      toast.success('设备状态已更新');
+      const res = await api.devices.updateDuty(deviceId, tonightDuty);
+      toast.success(
+        tonightDuty
+          ? `已将 ${res.item.device_code} 标记为「今晚接听」`
+          : `已取消 ${res.item.device_code} 的「今晚接听」标记`
+      );
       setReconnectTarget((prev) =>
         prev?.device?.id === deviceId
           ? {
@@ -146,8 +148,19 @@ export function App() {
       await loadAll();
       return res.item;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '状态更新失败');
+      toast.error(err instanceof Error ? err.message : '标记失败');
       return null;
+    }
+  }
+
+  async function handleClearAllDuty() {
+    try {
+      const res = await api.devices.clearAllDuty();
+      setDutyOnly(false);
+      toast.success(`已清空 ${res.clearedCount} 台设备的「今晚接听」标记`);
+      await loadAll();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '清空失败');
     }
   }
 
@@ -186,6 +199,29 @@ export function App() {
       await loadAll();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '删除失败');
+    }
+  }
+
+  async function handleMoveDevice(
+    deviceId: number,
+    targetRack: string,
+    targetRow: number,
+    targetCol: number
+  ) {
+    try {
+      const res = await api.devices.movePosition(deviceId, {
+        rack_name: targetRack,
+        row_index: targetRow,
+        col_index: targetCol,
+      });
+      if (res.swapped && res.swappedWithCode) {
+        toast.success(`已将 ${res.movedCode} 与 ${res.swappedWithCode} 互换位置`);
+      } else {
+        toast.success(`已将 ${res.movedCode} 移动到 ${res.targetRack} · ${res.targetSlot}`);
+      }
+      await loadAll();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '移动位置失败');
     }
   }
 
@@ -258,7 +294,7 @@ export function App() {
 
       <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 space-y-6">
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           <Card>
             <CardContent className="p-4 flex items-center justify-between">
               <div>
@@ -280,51 +316,30 @@ export function App() {
           </Card>
 
           <Card
-            className="cursor-pointer hover:border-emerald-300 transition-colors"
-            onClick={() => {
-              setActiveTab('devices');
-              setStatusFilter(statusFilter === 'online' ? 'all' : 'online');
-            }}
-          >
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">在线正常</p>
-                <p className="text-2xl font-bold text-emerald-600 mt-1">
-                  {stats?.online_devices ?? 0}
-                </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  点击在机架上高亮在线机器
-                </p>
-              </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                <CheckCircle2 className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card
             className={`cursor-pointer transition-colors ${
-              (stats?.offline_devices ?? 0) > 0
-                ? 'border-rose-200 hover:border-rose-400 bg-rose-50/30'
-                : 'hover:border-muted-foreground/40'
+              dutyOnly
+                ? 'border-violet-500 ring-1 ring-violet-300 bg-violet-50/50'
+                : (stats?.tonight_duty_devices ?? 0) > 0
+                  ? 'border-violet-200 hover:border-violet-400 bg-violet-50/30'
+                  : 'hover:border-violet-300'
             }`}
             onClick={() => {
               setActiveTab('devices');
-              setStatusFilter(statusFilter === 'offline' ? 'all' : 'offline');
+              setDutyOnly((v) => !v);
             }}
           >
             <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs text-muted-foreground">断链 / 离线待重连</p>
-                <p className="text-2xl font-bold text-rose-600 mt-1">
-                  {stats?.offline_devices ?? 0}
+                <p className="text-xs text-violet-700 font-medium">今晚接听 · 重点</p>
+                <p className="text-2xl font-bold text-violet-700 mt-1">
+                  {stats?.tonight_duty_devices ?? 0}
                 </p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  点击在机架上高亮定位
+                  点击在机架上高亮今晚值守手机
                 </p>
               </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
-                <AlertTriangle className="h-5 w-5" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
+                <PhoneCall className="h-5 w-5" />
               </div>
             </CardContent>
           </Card>
@@ -378,11 +393,16 @@ export function App() {
               search={search}
               rackFilter={rackFilter}
               wifiFilter={wifiFilter}
-              statusFilter={statusFilter}
+              dutyOnly={dutyOnly}
+              tonightDutyCount={stats?.tonight_duty_devices ?? 0}
               onSearchChange={setSearch}
               onRackFilterChange={setRackFilter}
               onWifiFilterChange={setWifiFilter}
-              onStatusFilterChange={setStatusFilter}
+              onDutyOnlyChange={setDutyOnly}
+              onClearAllDuty={handleClearAllDuty}
+              onToggleDuty={async (id, duty) => {
+                await handleToggleDuty(id, duty);
+              }}
               onAddDevice={() => {
                 setEditingDevice(null);
                 setPrefillSlot(null);
@@ -393,6 +413,7 @@ export function App() {
                 setPrefillSlot({ rackName, row, col });
                 setDeviceDialogOpen(true);
               }}
+              onMoveDevice={handleMoveDevice}
               onAddRack={() => {
                 setEditingRack(null);
                 setRackDialogOpen(true);
@@ -407,9 +428,6 @@ export function App() {
                 setDeviceDialogOpen(true);
               }}
               onDeleteDevice={handleDeleteDevice}
-              onChangeStatus={async (id, status) => {
-                await handleChangeStatus(id, status);
-              }}
               onOpenWifiReconnect={setReconnectTarget}
               onOpenImportExport={() => setImportExportOpen(true)}
             />
@@ -449,6 +467,7 @@ export function App() {
         racks={racks}
         onClose={() => setDeviceDialogOpen(false)}
         onSaved={loadAll}
+        onDelete={handleDeleteDevice}
       />
 
       <RackConfigDialog
@@ -470,13 +489,14 @@ export function App() {
         wifiList={wifiList}
         isAdmin={isAdmin}
         onClose={() => setReconnectTarget(null)}
-        onChangeStatus={handleChangeStatus}
+        onToggleDuty={handleToggleDuty}
         onChangeWifi={handleChangeDeviceWifi}
         onEditDevice={(device) => {
           setEditingDevice(device);
           setPrefillSlot(null);
           setDeviceDialogOpen(true);
         }}
+        onDeleteDevice={handleDeleteDevice}
       />
 
       <ImportExportDialog

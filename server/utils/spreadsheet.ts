@@ -10,6 +10,7 @@ export interface ExportDeviceRow {
   wifi_security_type: string;
   model: string;
   status: string;
+  tonight_duty?: boolean;
   notes: string;
 }
 
@@ -35,7 +36,7 @@ const HEADERS = [
   { key: 'wifi_ssid', label: 'Wi-Fi SSID', width: 22 },
   { key: 'wifi_password', label: 'Wi-Fi 密码', width: 20 },
   { key: 'model', label: '机型', width: 18 },
-  { key: 'status', label: '状态', width: 12 },
+  { key: 'tonight_duty', label: '今晚接听', width: 12 },
   { key: 'notes', label: '备注', width: 28 },
 ] as const;
 
@@ -76,7 +77,7 @@ export function buildCsv(rows: ExportDeviceRow[]): string {
       row.wifi_ssid,
       row.wifi_password,
       row.model,
-      STATUS_TO_LABEL[row.status] ?? row.status,
+      row.tonight_duty ? '是' : '否',
       row.notes,
     ]
       .map(escapeCsvCell)
@@ -120,7 +121,7 @@ export async function buildXlsx(rows: ExportDeviceRow[]): Promise<Buffer> {
       wifi_ssid: row.wifi_ssid,
       wifi_password: row.wifi_password,
       model: row.model,
-      status: STATUS_TO_LABEL[row.status] ?? row.status,
+      tonight_duty: row.tonight_duty ? '是' : '否',
       notes: row.notes,
     });
   }

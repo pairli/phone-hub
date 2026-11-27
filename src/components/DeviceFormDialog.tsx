@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
-import type { Device, DeviceStatus, RackConfig, WifiNetwork } from '@/types';
+import type { Device, RackConfig, WifiNetwork } from '@/types';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,6 +12,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -36,6 +47,7 @@ interface DeviceFormDialogProps {
   racks: RackConfig[];
   onClose: () => void;
   onSaved: () => Promise<void>;
+  onDelete?: (device: Device) => Promise<void>;
 }
 
 export function DeviceFormDialog({
@@ -46,6 +58,7 @@ export function DeviceFormDialog({
   racks,
   onClose,
   onSaved,
+  onDelete,
 }: DeviceFormDialogProps) {
   const [deviceCode, setDeviceCode] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -54,9 +67,10 @@ export function DeviceFormDialog({
   const [colIndex, setColIndex] = useState<string>('');
   const [wifiId, setWifiId] = useState<string>('none');
   const [model, setModel] = useState('');
-  const [status, setStatus] = useState<DeviceStatus>('online');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const selectedRack = racks.find((r) => r.name === rackName) ?? racks[0];
 
@@ -70,7 +84,6 @@ export function DeviceFormDialog({
       setColIndex(editing.col_index ? String(editing.col_index) : '');
       setWifiId(editing.wifi_id ? String(editing.wifi_id) : 'none');
       setModel(editing.model);
-      setStatus(editing.status);
       setNotes(editing.notes);
     } else if (prefillSlot) {
       setDeviceCode(`R${prefillSlot.row}-${String(prefillSlot.col).padStart(2, '0')}`);
@@ -80,7 +93,6 @@ export function DeviceFormDialog({
       setColIndex(String(prefillSlot.col));
       setWifiId(wifiList[0] ? String(wifiList[0].id) : 'none');
       setModel('');
-      setStatus('online');
       setNotes('');
     } else {
       setDeviceCode('');
@@ -90,7 +102,6 @@ export function DeviceFormDialog({
       setColIndex('');
       setWifiId(wifiList[0] ? String(wifiList[0].id) : 'none');
       setModel('');
-      setStatus('online');
       setNotes('');
     }
   }, [open, editing, prefillSlot, racks, wifiList]);
@@ -118,7 +129,7 @@ export function DeviceFormDialog({
         col_index: cNum,
         wifi_id: wifiId === 'none' ? null : Number(wifiId),
         model: model.trim(),
-        status,
+        status: editing?.status ?? ('online' as const),
         notes: notes.trim(),
       };
 
@@ -241,28 +252,14 @@ export function DeviceFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label>连接状态</Label>
-              <Select value={status} onValueChange={(v) => setStatus(v as DeviceStatus)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="online">在线正常</SelectItem>
-                  <SelectItem value="offline">断链 / 离线</SelectItem>
-                  <SelectItem value="maintenance">维护中</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label htmlFor="model">手机型号（可选）</Label>
+              <Input
+                id="model"
+                placeholder="例如：iPhone 8 Plus / Redmi Note 13"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+              />
             </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="model">手机型号（可选）</Label>
-            <Input
-              id="model"
-              placeholder="例如：iPhone 8 Plus / Redmi Note 13"
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-            />
           </div>
 
           <div className="space-y-1.5">
@@ -275,16 +272,59 @@ export function DeviceFormDialog({
             />
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              取消
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? '保存中...' : editing ? '保存修改' : '确认添加'}
-            </Button>
+          <DialogFooter className={editing && onDelete ? 'sm:justify-between' : undefined}>
+            {editing && onDelete && (
+              <Button
+                type="button"
+                variant="outline"
+                className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => setConfirmDeleteOpen(true)}
+              >
+                <Trash2 className="h-4 w-4" />
+                删除设备
+              </Button>
+            )}
+            <div className="flex flex-col-reverse sm:flex-row gap-2">
+              <Button type="button" variant="outline" onClick={onClose}>
+                取消
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? '保存中...' : editing ? '保存修改' : '确认添加'}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>
+
+      <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认删除设备「{editing?.device_code}」？</AlertDialogTitle>
+            <AlertDialogDescription>
+              将永久移除该设备记录（手机号：{editing?.phone_number || '未填'}），此操作无法撤销。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={async () => {
+                if (!editing || !onDelete) return;
+                setDeleting(true);
+                try {
+                  await onDelete(editing);
+                  setConfirmDeleteOpen(false);
+                  onClose();
+                } finally {
+                  setDeleting(false);
+                }
+              }}
+            >
+              {deleting ? '删除中...' : '确认删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }
