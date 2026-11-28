@@ -257,34 +257,36 @@ export function App() {
       <Toaster richColors position="top-right" />
 
       {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
+        <div className="mx-auto flex h-13 sm:h-14 max-w-[1400px] items-center justify-between gap-2 px-3 sm:px-6">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <Smartphone className="h-4 w-4" />
             </div>
-            <div>
-              <h1 className="text-sm font-bold leading-none">Phone Hub</h1>
+            <div className="min-w-0">
+              <h1 className="text-sm font-bold leading-none truncate">Phone Hub</h1>
               <p className="text-[11px] text-muted-foreground mt-0.5 hidden sm:block">
                 机架手机 & Wi-Fi 断链重连管理
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Badge variant={isAdmin ? 'default' : 'secondary'} className="gap-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <Badge variant={isAdmin ? 'default' : 'secondary'} className="gap-1 text-[11px] px-2">
               <Shield className="h-3 w-3" />
-              {isAdmin ? '管理员模式' : '普通用户'}
+              <span className="hidden sm:inline">{isAdmin ? '管理员模式' : '普通用户'}</span>
+              <span className="sm:hidden">{isAdmin ? '管理员' : '普通'}</span>
             </Badge>
             <Button
               variant="ghost"
               size="icon"
+              className="h-8 w-8"
               onClick={() => void loadAll()}
               title="刷新数据"
             >
               <RefreshCw className={`h-4 w-4 ${loadingData ? 'animate-spin' : ''}`} />
             </Button>
-            <Button variant="outline" size="sm" onClick={handleLogout}>
+            <Button variant="outline" size="sm" className="h-8 px-2.5 sm:px-3" onClick={handleLogout}>
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">切换 / 退出</span>
             </Button>
@@ -292,24 +294,26 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 space-y-6">
-        {/* KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+      <main className="mx-auto max-w-[1400px] px-3 py-4 sm:px-6 sm:py-6 space-y-4 sm:space-y-6">
+        {/* KPI Cards: 3 compact columns on mobile too so rack stays above the fold */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
           <Card>
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">机架在位手机</p>
-                <p className="text-2xl font-bold mt-1">
+            <CardContent className="p-2.5 sm:p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
+                  在位手机
+                </p>
+                <p className="text-lg sm:text-2xl font-bold mt-0.5 sm:mt-1 leading-tight">
                   {stats?.total_devices ?? 0}
-                  <span className="text-sm font-normal text-muted-foreground ml-1">
-                    / {stats?.total_slots ?? 0} 槽位
+                  <span className="text-[11px] sm:text-sm font-normal text-muted-foreground ml-0.5 sm:ml-1">
+                    /{stats?.total_slots ?? 0}
                   </span>
                 </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+                <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate hidden sm:block">
                   共 {stats?.total_racks ?? 0} 个物理机架
                 </p>
               </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
+              <div className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
                 <Smartphone className="h-5 w-5" />
               </div>
             </CardContent>
@@ -328,17 +332,19 @@ export function App() {
               setDutyOnly((v) => !v);
             }}
           >
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-violet-700 font-medium">今晚接听 · 重点</p>
-                <p className="text-2xl font-bold text-violet-700 mt-1">
+            <CardContent className="p-2.5 sm:p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs text-violet-700 font-medium truncate">
+                  今晚接听
+                </p>
+                <p className="text-lg sm:text-2xl font-bold text-violet-700 mt-0.5 sm:mt-1 leading-tight">
                   {stats?.tonight_duty_devices ?? 0}
                 </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+                <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate hidden sm:block">
                   点击在机架上高亮今晚值守手机
                 </p>
               </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
+              <div className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
                 <PhoneCall className="h-5 w-5" />
               </div>
             </CardContent>
@@ -350,15 +356,19 @@ export function App() {
             }
             onClick={() => isAdmin && setActiveTab('wifi')}
           >
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">已登记 Wi-Fi</p>
-                <p className="text-2xl font-bold mt-1">{stats?.total_wifi ?? 0}</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+            <CardContent className="p-2.5 sm:p-4 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs text-muted-foreground truncate">
+                  已登记 Wi-Fi
+                </p>
+                <p className="text-lg sm:text-2xl font-bold mt-0.5 sm:mt-1 leading-tight">
+                  {stats?.total_wifi ?? 0}
+                </p>
+                <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate hidden sm:block">
                   {isAdmin ? '点击管理密码与二维码' : '点选手机查看对应密码'}
                 </p>
               </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
+              <div className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
                 <Wifi className="h-5 w-5" />
               </div>
             </CardContent>
@@ -487,10 +497,15 @@ export function App() {
       <WifiReconnectDialog
         target={reconnectTarget}
         wifiList={wifiList}
+        racks={racks}
         isAdmin={isAdmin}
         onClose={() => setReconnectTarget(null)}
         onToggleDuty={handleToggleDuty}
         onChangeWifi={handleChangeDeviceWifi}
+        onMoveDevice={async (deviceId, targetRack, targetRow, targetCol) => {
+          await handleMoveDevice(deviceId, targetRack, targetRow, targetCol);
+          setReconnectTarget(null);
+        }}
         onEditDevice={(device) => {
           setEditingDevice(device);
           setPrefillSlot(null);

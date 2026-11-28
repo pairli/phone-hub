@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
+  Columns3,
   GripHorizontal,
+  Grid3x3,
   PhoneCall,
   Plus,
   Settings2,
@@ -53,6 +55,8 @@ export function RackVisualView({
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
+  // On narrow phones (< md), default to 3-col per row (zero horizontal scroll), with instant toggle to 5x9 panorama
+  const [mobileLayout, setMobileLayout] = useState<'compact' | 'panorama'>('compact');
 
   const visibleRacks = useMemo(() => {
     if (rackFilter && rackFilter !== 'all') {
@@ -128,12 +132,12 @@ export function RackVisualView({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Legend + Add Rack bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">图例：</span>
-          <span className="inline-flex items-center gap-1.5">
+    <div className="space-y-4 sm:space-y-6">
+      {/* Legend + mobile layout switch + Add Rack bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs text-muted-foreground">
+          <span className="font-medium text-foreground hidden sm:inline">图例：</span>
+          <span className="inline-flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-xs border-2 border-zinc-800 bg-white" />
             在位手机
           </span>
@@ -141,22 +145,48 @@ export function RackVisualView({
             <PhoneCall className="h-3 w-3" />
             今晚接听
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-xs border border-dashed border-zinc-400 bg-zinc-100" />
-            空槽位{isAdmin ? '（点击录入 / 拖入移动）' : '（可拖入移动）'}
+            空槽位
           </span>
-          <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-blue-700 font-medium">
+          <span className="hidden md:inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-blue-700 font-medium">
             <ArrowLeftRight className="h-3 w-3" />
             拖拽手机可移动槽位或互换位置
           </span>
         </div>
 
-        {isAdmin && (
-          <Button variant="outline" size="sm" onClick={onAddRack}>
-            <Plus className="h-3.5 w-3.5" />
-            新增机架
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {/* Mobile-only layout mode switcher */}
+          <div className="inline-flex md:hidden rounded-md border bg-muted/40 p-0.5">
+            <Button
+              type="button"
+              variant={mobileLayout === 'compact' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              onClick={() => setMobileLayout('compact')}
+            >
+              <Grid3x3 className="h-3 w-3" />
+              分排网格
+            </Button>
+            <Button
+              type="button"
+              variant={mobileLayout === 'panorama' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              onClick={() => setMobileLayout('panorama')}
+            >
+              <Columns3 className="h-3 w-3" />
+              横滑全景
+            </Button>
+          </div>
+
+          {isAdmin && (
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={onAddRack}>
+              <Plus className="h-3.5 w-3.5" />
+              新增机架
+            </Button>
+          )}
+        </div>
       </div>
 
       {visibleRacks.map((rack) => {
@@ -187,29 +217,33 @@ export function RackVisualView({
         return (
           <div
             key={rack.id}
-            className="rounded-2xl border-2 border-zinc-200/90 bg-gradient-to-b from-zinc-100/80 to-zinc-50/90 shadow-xs overflow-hidden"
+            className="rounded-xl sm:rounded-2xl border-2 border-zinc-200/90 bg-gradient-to-b from-zinc-100/80 to-zinc-50/90 shadow-xs overflow-hidden"
           >
             {/* Physical Rack Top Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-white/90 px-4 py-3 sm:px-5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white text-xs font-bold">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white/90 px-3 py-2.5 sm:px-5 sm:py-3">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-white text-xs font-bold">
                   {rack.rows}×{rack.cols}
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold tracking-tight">{rack.name}</h3>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <h3 className="text-sm sm:text-base font-bold tracking-tight">
+                      {rack.name}
+                    </h3>
                     <Badge variant="secondary" className="font-mono text-[11px]">
-                      已挂载 {rackDevices.length} / {totalSlots}
+                      {rackDevices.length}/{totalSlots}
                     </Badge>
                     {dutyCount > 0 && (
-                      <Badge variant="duty" className="gap-1">
+                      <Badge variant="duty" className="gap-1 text-[11px]">
                         <PhoneCall className="h-3 w-3" />
-                        今晚接听 {dutyCount} 台
+                        今晚 {dutyCount} 台
                       </Badge>
                     )}
                   </div>
                   {rack.notes && (
-                    <p className="text-xs text-muted-foreground mt-0.5">{rack.notes}</p>
+                    <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5 truncate">
+                      {rack.notes}
+                    </p>
                   )}
                 </div>
               </div>
@@ -218,17 +252,143 @@ export function RackVisualView({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-8 text-xs text-muted-foreground"
+                  className="h-8 px-2 text-xs text-muted-foreground shrink-0"
                   onClick={() => onEditRack(rack)}
                 >
                   <Settings2 className="h-3.5 w-3.5" />
-                  调整排/列
+                  <span className="hidden sm:inline">调整排/列</span>
                 </Button>
               )}
             </div>
 
-            {/* Perforated Rack Wall Grid */}
-            <div className="overflow-x-auto p-3 sm:p-5">
+            {/* MOBILE COMPACT MODE (< md when mobileLayout === 'compact'): 3-column grid per row, zero horizontal scrolling! */}
+            {mobileLayout === 'compact' && (
+              <div className="md:hidden p-2.5 space-y-3">
+                {rowsArray.map((row) => {
+                  const rowOccupied = colsArray.filter((c) =>
+                    slotMap.has(`${row}-${c}`)
+                  ).length;
+                  return (
+                    <div
+                      key={row}
+                      className="rounded-xl border border-zinc-200/80 bg-white/75 p-2.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between px-0.5">
+                        <span className="text-xs font-bold text-zinc-700">
+                          第 {row} 排
+                        </span>
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {rowOccupied} / {rack.cols} 台
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {colsArray.map((col) => {
+                          const device = slotMap.get(`${row}-${col}`);
+                          if (!device) {
+                            return (
+                              <button
+                                key={col}
+                                type="button"
+                                onClick={() =>
+                                  isAdmin && onAddAtSlot(rack.name, row, col)
+                                }
+                                className={cn(
+                                  'flex min-h-[82px] flex-col items-center justify-center rounded-lg border border-dashed border-zinc-300/90 bg-zinc-50/70 p-1.5 text-center',
+                                  isAdmin
+                                    ? 'active:bg-zinc-100 cursor-pointer'
+                                    : 'opacity-55 cursor-default'
+                                )}
+                              >
+                                <span className="font-mono text-[10px] text-zinc-400">
+                                  {row}-{String(col).padStart(2, '0')}
+                                </span>
+                                <span className="text-[10px] text-zinc-400 mt-1">
+                                  {isAdmin ? '+ 空位' : '空位'}
+                                </span>
+                              </button>
+                            );
+                          }
+
+                          const isMatched = matchedDeviceIds.has(device.id);
+                          const isDimmed = hasActiveFilters && !isMatched;
+                          const isDuty = Boolean(device.tonight_duty);
+
+                          return (
+                            <button
+                              key={col}
+                              type="button"
+                              onClick={() => onSelectDevice(device)}
+                              className={cn(
+                                'flex min-h-[82px] flex-col justify-between rounded-lg border-2 bg-white p-1.5 text-left shadow-xs active:scale-[0.98] transition-all cursor-pointer',
+                                isDuty
+                                  ? 'border-violet-500 bg-violet-50/40'
+                                  : 'border-zinc-800/85',
+                                hasActiveFilters &&
+                                  isMatched &&
+                                  'ring-2 ring-blue-500 ring-offset-1',
+                                isDimmed && 'opacity-25'
+                              )}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="font-mono text-[11px] font-bold text-zinc-900 truncate">
+                                  {device.device_code}
+                                </span>
+                                {isDuty ? (
+                                  <PhoneCall className="h-3 w-3 text-violet-600 shrink-0" />
+                                ) : (
+                                  <span className="font-mono text-[9px] text-zinc-400 shrink-0">
+                                    {String(col).padStart(2, '0')}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="font-mono text-[10px] text-zinc-700 truncate my-1">
+                                {device.phone_number
+                                  ? formatCompactPhone(device.phone_number)
+                                  : '未填号'}
+                              </div>
+
+                              <div
+                                className={cn(
+                                  'flex items-center gap-1 rounded px-1 py-0.5 text-[9px] font-medium',
+                                  device.wifi_ssid
+                                    ? 'bg-zinc-100 text-zinc-700'
+                                    : 'bg-zinc-100/70 text-zinc-400'
+                                )}
+                              >
+                                {device.wifi_ssid ? (
+                                  <Wifi className="h-2.5 w-2.5 shrink-0" />
+                                ) : (
+                                  <WifiOff className="h-2.5 w-2.5 shrink-0" />
+                                )}
+                                <span className="truncate">
+                                  {device.wifi_ssid || '未绑'}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* DESKTOP (>= md) + MOBILE PANORAMA MODE: Exact 1:1 5x9 physical rack wall */}
+            <div
+              className={cn(
+                'overflow-x-auto p-3 sm:p-5',
+                mobileLayout === 'compact' ? 'hidden md:block' : 'block'
+              )}
+            >
+              {mobileLayout === 'panorama' && (
+                <p className="md:hidden text-[11px] text-muted-foreground mb-2">
+                  ← 左右滑动查看完整 {rack.cols} 列机位，点击手机查看密码或换位 →
+                </p>
+              )}
+
               <div
                 className="space-y-2.5"
                 style={{
@@ -242,7 +402,7 @@ export function RackVisualView({
                     gridTemplateColumns: `48px repeat(${rack.cols}, minmax(0, 1fr))`,
                   }}
                 >
-                  <div className="text-center text-[11px] font-medium text-zinc-400">
+                  <div className="sticky left-0 z-10 text-center text-[11px] font-medium text-zinc-400">
                     排 \ 列
                   </div>
                   {colsArray.map((col) => (
@@ -273,8 +433,8 @@ export function RackVisualView({
                         gridTemplateColumns: `44px repeat(${rack.cols}, minmax(0, 1fr))`,
                       }}
                     >
-                      {/* Row label */}
-                      <div className="flex flex-col items-center justify-center rounded-lg bg-white/80 border border-zinc-200/70 px-1 py-2 text-center">
+                      {/* Sticky Row label */}
+                      <div className="sticky left-0 z-10 flex flex-col items-center justify-center rounded-lg bg-white/95 border border-zinc-200/80 px-1 py-2 text-center shadow-xs">
                         <span className="text-[10px] text-zinc-400 leading-none">第</span>
                         <span className="font-mono text-sm font-bold text-zinc-700 leading-tight my-0.5">
                           {row}
@@ -437,9 +597,9 @@ export function RackVisualView({
 
             {/* Unplaced devices fallback (draggable into rack slots too!) */}
             {unplaced.length > 0 && (
-              <div className="border-t border-zinc-200 bg-white/80 px-4 py-3 sm:px-5">
+              <div className="border-t border-zinc-200 bg-white/80 px-3 py-3 sm:px-5">
                 <p className="text-xs font-medium text-muted-foreground mb-2">
-                  未分配具体排/列坐标的设备（{unplaced.length} 台，可直接拖入上方槽位）
+                  未分配具体排/列坐标的设备（{unplaced.length} 台，可拖入或点开指定坐标）
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {unplaced.map((d) => (
@@ -451,7 +611,7 @@ export function RackVisualView({
                       onDragEnd={handleDragEnd}
                       onClick={() => onSelectDevice(d)}
                       className={cn(
-                        'inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-1.5 text-xs hover:border-zinc-900 select-none cursor-grab active:cursor-grabbing',
+                        'inline-flex items-center gap-2 rounded-lg border bg-white px-2.5 py-1.5 text-xs hover:border-zinc-900 select-none cursor-grab active:cursor-grabbing',
                         hasActiveFilters && !matchedDeviceIds.has(d.id) && 'opacity-30',
                         draggingId === d.id && 'opacity-40 border-dashed'
                       )}
@@ -459,7 +619,7 @@ export function RackVisualView({
                       <Smartphone className="h-3.5 w-3.5 text-muted-foreground" />
                       <span className="font-mono font-semibold">{d.device_code}</span>
                       <span className="font-mono text-muted-foreground">
-                        {d.phone_number || '未填手机号'}
+                        {d.phone_number || '未填号'}
                       </span>
                       {d.wifi_ssid && <Badge variant="secondary">{d.wifi_ssid}</Badge>}
                     </button>

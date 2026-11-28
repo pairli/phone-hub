@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowLeftRight,
   Check,
   Copy,
   Eye,
@@ -14,11 +15,12 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Device, WifiNetwork, WifiSecurityType } from '@/types';
+import type { Device, RackConfig, WifiNetwork, WifiSecurityType } from '@/types';
 import { generateWifiQrDataUrl } from '@/lib/wifi-qr';
 import { copyText } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -59,10 +61,17 @@ export interface WifiReconnectTarget {
 interface WifiReconnectDialogProps {
   target: WifiReconnectTarget | null;
   wifiList: WifiNetwork[];
+  racks: RackConfig[];
   isAdmin: boolean;
   onClose: () => void;
   onToggleDuty?: (deviceId: number, tonightDuty: boolean) => Promise<Device | null>;
   onChangeWifi?: (deviceId: number, wifiId: number | null) => Promise<Device | null>;
+  onMoveDevice?: (
+    deviceId: number,
+    targetRack: string,
+    targetRow: number,
+    targetCol: number
+  ) => Promise<void>;
   onEditDevice?: (device: Device) => void;
   onDeleteDevice?: (device: Device) => Promise<void>;
 }
@@ -70,10 +79,12 @@ interface WifiReconnectDialogProps {
 export function WifiReconnectDialog({
   target,
   wifiList,
+  racks,
   isAdmin,
   onClose,
   onToggleDuty,
   onChangeWifi,
+  onMoveDevice,
   onEditDevice,
   onDeleteDevice,
 }: WifiReconnectDialogProps) {
@@ -82,6 +93,11 @@ export function WifiReconnectDialog({
   const [copiedField, setCopiedField] = useState<'phone' | 'ssid' | 'password' | null>(null);
   const [updatingDuty, setUpdatingDuty] = useState(false);
   const [updatingWifi, setUpdatingWifi] = useState(false);
+  const [showMoveBox, setShowMoveBox] = useState(false);
+  const [moveRack, setMoveRack] = useState('');
+  const [moveRow, setMoveRow] = useState('1');
+  const [moveCol, setMoveCol] = useState('1');
+  const [movingPos, setMovingPos] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -90,6 +106,12 @@ export function WifiReconnectDialog({
   useEffect(() => {
     setShowPwd(false);
     setCopiedField(null);
+    setShowMoveBox(false);
+    if (target?.device) {
+      setMoveRack(target.device.rack_name || racks[0]?.name || '1号手机架');
+      setMoveRow(String(target.device.row_index ?? 1));
+      setMoveCol(String(target.device.col_index ?? 1));
+    }
     if (!target || !target.ssid) {
       setQrUrl('');
       return;
@@ -105,7 +127,7 @@ export function WifiReconnectDialog({
     return () => {
       active = false;
     };
-  }, [target]);
+  }, [target, racks]);
 
   async function handleCopy(field: 'phone' | 'ssid' | 'password', value: string) {
     const ok = await copyText(value);
@@ -139,6 +161,24 @@ export function WifiReconnectDialog({
       await onChangeWifi(device.id, nextWifiId);
     } finally {
       setUpdatingWifi(false);
+    }
+  }
+
+  async function handleQuickMove(e: React.FormEvent) {
+    e.preventDefault();
+    if (!device || !onMoveDevice) return;
+    const r = Number(moveRow);
+    const c = Number(moveCol);
+    if (!moveRack || !Number.isInteger(r) || r < 1 || !Number.isInteger(c) || c < 1) {
+      toast.error('请填写有效的排/列号');
+      return;
+    }
+    setMovingPos(true);
+    try {
+      await onMoveDevice(device.id, moveRack, r, c);
+      setShowMoveBox(false);
+    } finally {
+      setMovingPos(false);
     }
   }
 
@@ -254,6 +294,79 @@ export function WifiReconnectDialog({
                     </SelectContent>
                   </Select>
                 </div>
+
+                {/* Touch-friendly slot move / swap control */}
+                {onMoveDevice && (
+                  <div className="border-t pt-2.5">
+                    {!showMoveBox ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="w-full h-7 text-xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setShowMoveBox(true)}
+                      >
+                        <ArrowLeftRight className="h-3.5 w-3.5" />
+                        移动 / 互换机架位置（手机端快捷操作）
+                      </Button>
+                    ) : (
+                      <form onSubmit={handleQuickMove} className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs text-muted-foreground">
+                            移动到新槽位（若目标已有手机将自动互换）
+                          </Label>
+                          <button
+                            type="button"
+                            onClick={() => setShowMoveBox(false)}
+                            className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                          >
+                            收起
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <Select value={moveRack} onValueChange={setMoveRack}>
+                            <SelectTrigger className="h-8 bg-background text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {racks.map((r) => (
+                                <SelectItem key={r.id} value={r.name}>
+                                  {r.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={racks.find((r) => r.name === moveRack)?.rows ?? 20}
+                            value={moveRow}
+                            onChange={(e) => setMoveRow(e.target.value)}
+                            placeholder="排"
+                            className="h-8 bg-background text-xs"
+                          />
+                          <Input
+                            type="number"
+                            min={1}
+                            max={racks.find((r) => r.name === moveRack)?.cols ?? 24}
+                            value={moveCol}
+                            onChange={(e) => setMoveCol(e.target.value)}
+                            placeholder="列"
+                            className="h-8 bg-background text-xs"
+                          />
+                        </div>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={movingPos}
+                          className="w-full h-8 text-xs"
+                        >
+                          {movingPos ? '移动中...' : '确认移动 / 互换'}
+                        </Button>
+                      </form>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 

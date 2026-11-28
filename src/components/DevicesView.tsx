@@ -152,10 +152,10 @@ export function DevicesView({
     <div className="space-y-4">
       {/* Filter & action toolbar */}
       <Card>
-        <CardContent className="p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-1 flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[200px] max-w-xs">
+        <CardContent className="p-3 sm:p-4">
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-xs">
                 <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   placeholder="搜索编号 / 手机号 / Wi-Fi / 备注..."
@@ -165,95 +165,99 @@ export function DevicesView({
                 />
               </div>
 
-              <Select value={rackFilter} onValueChange={onRackFilterChange}>
-                <SelectTrigger className="w-[136px]">
-                  <SelectValue placeholder="全部机架" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">全部机架</SelectItem>
-                  {racks.map((r) => (
-                    <SelectItem key={r.id} value={r.name}>
-                      {r.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                <Select value={rackFilter} onValueChange={onRackFilterChange}>
+                  <SelectTrigger className="w-full sm:w-[136px]">
+                    <SelectValue placeholder="全部机架" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部机架</SelectItem>
+                    {racks.map((r) => (
+                      <SelectItem key={r.id} value={r.name}>
+                        {r.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
-              <Select value={wifiFilter} onValueChange={onWifiFilterChange}>
-                <SelectTrigger className="w-[158px]">
-                  <SelectValue placeholder="全部 Wi-Fi" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">全部 Wi-Fi</SelectItem>
-                  <SelectItem value="none">未绑定 Wi-Fi</SelectItem>
-                  {wifiList.map((w) => (
-                    <SelectItem key={w.id} value={String(w.id)}>
-                      {w.ssid}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <Select value={wifiFilter} onValueChange={onWifiFilterChange}>
+                  <SelectTrigger className="w-full sm:w-[158px]">
+                    <SelectValue placeholder="全部 Wi-Fi" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部 Wi-Fi</SelectItem>
+                    <SelectItem value="none">未绑定 Wi-Fi</SelectItem>
+                    {wifiList.map((w) => (
+                      <SelectItem key={w.id} value={String(w.id)}>
+                        {w.ssid}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-              <Button
-                type="button"
-                size="sm"
-                variant={dutyOnly ? 'default' : 'outline'}
-                onClick={() => onDutyOnlyChange(!dutyOnly)}
-                className={
-                  dutyOnly
-                    ? 'bg-violet-600 hover:bg-violet-700 text-white'
-                    : 'border-violet-200 text-violet-700 hover:bg-violet-50'
-                }
-              >
-                <PhoneCall className="h-3.5 w-3.5" />
-                今晚接听 ({tonightDutyCount})
-              </Button>
-
-              {tonightDutyCount > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
-                  className="text-xs text-muted-foreground hover:text-violet-700"
-                  onClick={() => setConfirmClearDuty(true)}
-                  title="清空所有设备的「今晚接听」标记，方便新一天重新挑选"
+                  variant={dutyOnly ? 'default' : 'outline'}
+                  onClick={() => onDutyOnlyChange(!dutyOnly)}
+                  className={
+                    dutyOnly
+                      ? 'bg-violet-600 hover:bg-violet-700 text-white'
+                      : 'border-violet-200 text-violet-700 hover:bg-violet-50'
+                  }
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  清空今晚标记
+                  <PhoneCall className="h-3.5 w-3.5" />
+                  今晚接听 ({tonightDutyCount})
                 </Button>
-              )}
 
-              {hasFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    onSearchChange('');
-                    onRackFilterChange('all');
-                    onWifiFilterChange('all');
-                    onDutyOnlyChange(false);
-                  }}
-                >
-                  重置筛选
-                </Button>
-              )}
+                {tonightDutyCount > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="text-xs text-muted-foreground hover:text-violet-700"
+                    onClick={() => setConfirmClearDuty(true)}
+                    title="清空所有设备的「今晚接听」标记，方便新一天重新挑选"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    清空今晚标记
+                  </Button>
+                )}
+
+                {hasFilters && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      onSearchChange('');
+                      onRackFilterChange('all');
+                      onWifiFilterChange('all');
+                      onDutyOnlyChange(false);
+                    }}
+                  >
+                    重置筛选
+                  </Button>
+                )}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t lg:border-t-0 lg:pt-0">
               <div className="inline-flex rounded-md border bg-muted/40 p-0.5">
                 <Button
                   variant={viewMode === 'rack' ? 'default' : 'ghost'}
                   size="sm"
-                  className="h-7 px-2.5"
+                  className="h-7 px-2.5 text-xs"
                   onClick={() => setViewMode('rack')}
                 >
                   <LayoutGrid className="h-3.5 w-3.5" />
-                  机架实物视图
+                  机架视图
                 </Button>
                 <Button
                   variant={viewMode === 'table' ? 'default' : 'ghost'}
                   size="sm"
-                  className="h-7 px-2.5"
+                  className="h-7 px-2.5 text-xs"
                   onClick={() => setViewMode('table')}
                 >
                   <List className="h-3.5 w-3.5" />
@@ -261,17 +265,19 @@ export function DevicesView({
                 </Button>
               </div>
 
-              <Button variant="outline" size="sm" onClick={onOpenImportExport}>
-                <FileSpreadsheet className="h-4 w-4" />
-                {isAdmin ? '导入 / 导出' : '导出表格'}
-              </Button>
-
-              {isAdmin && (
-                <Button size="sm" onClick={onAddDevice}>
-                  <Plus className="h-4 w-4" />
-                  新增手机
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <Button variant="outline" size="sm" className="h-8 text-xs" onClick={onOpenImportExport}>
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  <span>{isAdmin ? '导入 / 导出' : '导出'}</span>
                 </Button>
-              )}
+
+                {isAdmin && (
+                  <Button size="sm" className="h-8 text-xs" onClick={onAddDevice}>
+                    <Plus className="h-3.5 w-3.5" />
+                    新增手机
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </CardContent>
@@ -306,9 +312,114 @@ export function DevicesView({
           </CardContent>
         </Card>
       ) : (
-        /* Table view */
-        <Card className="overflow-hidden">
-          <Table>
+        <>
+          {/* Mobile responsive card list (< md) */}
+          <div className="space-y-2.5 md:hidden">
+            {devices.map((device) => (
+              <Card
+                key={device.id}
+                className={
+                  device.tonight_duty
+                    ? 'border-violet-400 bg-violet-50/25'
+                    : undefined
+                }
+              >
+                <CardContent className="p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-sm">
+                          {device.device_code}
+                        </span>
+                        <Badge variant="secondary" className="font-mono text-[11px]">
+                          {device.rack_name}
+                          {device.shelf_slot ? ` · ${device.shelf_slot}` : ''}
+                        </Badge>
+                      </div>
+                      {device.phone_number && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyPhone(device.phone_number)}
+                          className="mt-1 inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <span>{device.phone_number}</span>
+                          <Copy className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void onToggleDuty(device.id, !Boolean(device.tonight_duty))
+                      }
+                      className="cursor-pointer shrink-0"
+                    >
+                      {device.tonight_duty ? (
+                        <Badge variant="duty" className="gap-1">
+                          <PhoneCall className="h-3 w-3" />
+                          今晚接听
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="gap-1 text-muted-foreground">
+                          <PhoneCall className="h-3 w-3" />
+                          设为接听
+                        </Badge>
+                      )}
+                    </button>
+                  </div>
+
+                  {(device.model || device.notes) && (
+                    <p className="text-xs text-muted-foreground truncate">
+                      {[device.model, device.notes].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t">
+                    <div className="flex items-center gap-1.5 min-w-0 text-xs">
+                      {device.wifi_ssid ? (
+                        <>
+                          <Wifi className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                          <span className="font-medium truncate">{device.wifi_ssid}</span>
+                        </>
+                      ) : (
+                        <>
+                          <WifiOff className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                          <span className="text-muted-foreground">未绑定 Wi-Fi</span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2.5 text-xs"
+                        onClick={() => triggerReconnect(device)}
+                      >
+                        <QrCode className="h-3.5 w-3.5" />
+                        详情 / 扫码
+                      </Button>
+                      {isAdmin && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          onClick={() => onEditDevice(device)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          {/* Desktop Table view (>= md) */}
+          <Card className="hidden md:block overflow-hidden">
+            <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>设备编号</TableHead>
@@ -454,8 +565,9 @@ export function DevicesView({
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
-        </Card>
+            </Table>
+          </Card>
+        </>
       )}
 
       {/* Clear Tonight Duty confirmation */}
