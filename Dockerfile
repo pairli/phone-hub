@@ -2,14 +2,22 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
+ARG NPM_REGISTRY=https://registry.npmjs.org
+
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm config set registry "${NPM_REGISTRY}" \
+  && npm config set fetch-retries 5 \
+  && npm config set fetch-retry-mintimeout 20000 \
+  && npm config set fetch-retry-maxtimeout 120000 \
+  && npm ci --no-audit --no-fund
 
 COPY tsconfig.json tsconfig.server.json vite.config.ts components.json index.html ./
 COPY src ./src
 COPY server ./server
 
-RUN npm run build
+RUN npm run build \
+  && npm prune --omit=dev \
+  && npm cache clean --force
 
 FROM node:22-alpine AS runner
 WORKDIR /app
@@ -17,9 +25,8 @@ ENV NODE_ENV=production
 ENV PORT=3001
 ENV DB_PATH=/app/data/phone-hub.db
 
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
-
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/dist-server ./dist-server
 

@@ -1,6 +1,9 @@
 services:
   phone-hub:
-    build: .
+    build:
+      context: .
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
     container_name: phone-hub
     restart: unless-stopped
     ports:

@@ -47,6 +47,9 @@ vim .env
 
 # 3. 启动单容器服务
 docker compose up -d --build
+
+# 国内服务器若 npm 下载较慢，可指定淘宝镜像源加速构建：
+# NPM_REGISTRY=https://registry.npmmirror.com docker compose up -d --build
 ```
 
 - SQLite 数据库持久化在宿主机的 `./data/phone-hub.db`，备份只需定时拷贝该文件即可。
