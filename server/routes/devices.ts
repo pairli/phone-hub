@@ -572,6 +572,28 @@ deviceRoutes.patch('/:id/duty', async (c) => {
   return c.json({ item: updated });
 });
 
+deviceRoutes.patch('/:id/notes', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id)) return c.json({ error: '无效的设备 ID' }, 400);
+
+  const body = await c.req.json<{ notes?: string }>();
+  const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
+
+  const db = getDb();
+  const result = db
+    .prepare(
+      `UPDATE devices SET notes = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
+    )
+    .run(notes, id);
+
+  if (result.changes === 0) {
+    return c.json({ error: '未找到该设备' }, 404);
+  }
+
+  const updated = db.prepare(`${SELECT_DEVICE_SQL} WHERE d.id = ?`).get(id);
+  return c.json({ item: updated });
+});
+
 deviceRoutes.patch('/:id/wifi', async (c) => {
   const id = Number(c.req.param('id'));
   if (!Number.isInteger(id)) return c.json({ error: '无效的设备 ID' }, 400);

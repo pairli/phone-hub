@@ -164,6 +164,30 @@ export function App() {
     }
   }
 
+  async function handleUpdateNotes(deviceId: number, notes: string) {
+    try {
+      const res = await api.devices.updateNotes(deviceId, notes);
+      toast.success('设备备注已保存');
+      setReconnectTarget((prev) =>
+        prev?.device?.id === deviceId
+          ? {
+              ssid: res.item.wifi_ssid,
+              password: res.item.wifi_password ?? '',
+              securityType: res.item.wifi_security_type ?? 'WPA',
+              band: res.item.wifi_band,
+              location: res.item.wifi_location,
+              device: res.item,
+            }
+          : prev
+      );
+      await loadAll();
+      return res.item;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '保存备注失败');
+      return null;
+    }
+  }
+
   async function handleChangeDeviceWifi(deviceId: number, wifiId: number | null) {
     try {
       const res = await api.devices.updateWifi(deviceId, wifiId);
@@ -501,6 +525,7 @@ export function App() {
         isAdmin={isAdmin}
         onClose={() => setReconnectTarget(null)}
         onToggleDuty={handleToggleDuty}
+        onUpdateNotes={handleUpdateNotes}
         onChangeWifi={handleChangeDeviceWifi}
         onMoveDevice={async (deviceId, targetRack, targetRow, targetCol) => {
           await handleMoveDevice(deviceId, targetRack, targetRow, targetCol);

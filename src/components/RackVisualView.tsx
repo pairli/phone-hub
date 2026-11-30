@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
   Columns3,
   GripHorizontal,
   Grid3x3,
@@ -8,6 +10,7 @@ import {
   Plus,
   Settings2,
   Smartphone,
+  StickyNote,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -57,13 +60,68 @@ export function RackVisualView({
   const [moving, setMoving] = useState(false);
   // On narrow phones (< md), default to 3-col per row (zero horizontal scroll), with instant toggle to 5x9 panorama
   const [mobileLayout, setMobileLayout] = useState<'compact' | 'panorama'>('compact');
+  const [activeRackIndex, setActiveRackIndex] = useState(0);
 
   const visibleRacks = useMemo(() => {
     if (rackFilter && rackFilter !== 'all') {
-      return racks.filter((r) => r.name === rackFilter);
+      const filtered = racks.filter((r) => r.name === rackFilter);
+      if (filtered.length > 0) return filtered;
     }
     return racks;
   }, [racks, rackFilter]);
+
+  // Keep activeRackIndex within bounds whenever racks or rackFilter changes
+  useEffect(() => {
+    if (activeRackIndex >= visibleRacks.length) {
+      setActiveRackIndex(0);
+    }
+  }, [visibleRacks.length, activeRackIndex]);
+
+  const currentRack = visibleRacks[activeRackIndex] ?? visibleRacks[0];
+  const hasMultipleRacks = visibleRacks.length > 1;
+  const prevRack = hasMultipleRacks
+    ? visibleRacks[(activeRackIndex - 1 + visibleRacks.length) % visibleRacks.length]
+    : null;
+  const nextRack = hasMultipleRacks
+    ? visibleRacks[(activeRackIndex + 1) % visibleRacks.length]
+    : null;
+
+  function goPrevRack() {
+    if (!hasMultipleRacks) return;
+    setActiveRackIndex((idx) => (idx - 1 + visibleRacks.length) % visibleRacks.length);
+  }
+
+  function goNextRack() {
+    if (!hasMultipleRacks) return;
+    setActiveRackIndex((idx) => (idx + 1) % visibleRacks.length);
+  }
+
+  // Keyboard Left / Right arrow switching when not typing in an input/dialog
+  useEffect(() => {
+    if (!hasMultipleRacks) return;
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"]')) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setActiveRackIndex((idx) => (idx - 1 + visibleRacks.length) % visibleRacks.length);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setActiveRackIndex((idx) => (idx + 1) % visibleRacks.length);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hasMultipleRacks, visibleRacks.length]);
 
   function handleDragStart(e: React.DragEvent, device: Device) {
     if (moving) {
@@ -132,7 +190,62 @@ export function RackVisualView({
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="relative space-y-4 sm:space-y-6">
+      {/* Desktop wide-screen floating Left / Right Rack Switch Arrows in the side gutters */}
+      {visibleRacks.length > 0 && (
+        <>
+          <button
+            type="button"
+            disabled={!hasMultipleRacks}
+            onClick={goPrevRack}
+            title={
+              prevRack
+                ? `切换到上一个机架：${prevRack.name} (←)`
+                : '当前仅 1 个机架，新增更多机架后可左右切换'
+            }
+            aria-label="上一个机架"
+            className={cn(
+              'hidden 2xl:flex fixed left-4 top-1/2 -translate-y-1/2 z-20 flex-col items-center justify-center gap-1.5 w-12 py-5 rounded-2xl border bg-white/90 backdrop-blur shadow-sm transition-all',
+              hasMultipleRacks
+                ? 'border-zinc-200 text-zinc-700 hover:border-zinc-900 hover:bg-white hover:shadow-md hover:scale-105 cursor-pointer'
+                : 'border-zinc-200/60 text-zinc-300 opacity-50 cursor-not-allowed'
+            )}
+          >
+            <ChevronLeft className="h-6 w-6" />
+            {prevRack && (
+              <span className="max-w-[40px] truncate text-[10px] font-medium leading-tight text-muted-foreground">
+                {prevRack.name}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            disabled={!hasMultipleRacks}
+            onClick={goNextRack}
+            title={
+              nextRack
+                ? `切换到下一个机架：${nextRack.name} (→)`
+                : '当前仅 1 个机架，新增更多机架后可左右切换'
+            }
+            aria-label="下一个机架"
+            className={cn(
+              'hidden 2xl:flex fixed right-4 top-1/2 -translate-y-1/2 z-20 flex-col items-center justify-center gap-1.5 w-12 py-5 rounded-2xl border bg-white/90 backdrop-blur shadow-sm transition-all',
+              hasMultipleRacks
+                ? 'border-zinc-200 text-zinc-700 hover:border-zinc-900 hover:bg-white hover:shadow-md hover:scale-105 cursor-pointer'
+                : 'border-zinc-200/60 text-zinc-300 opacity-50 cursor-not-allowed'
+            )}
+          >
+            <ChevronRight className="h-6 w-6" />
+            {nextRack && (
+              <span className="max-w-[40px] truncate text-[10px] font-medium leading-tight text-muted-foreground">
+                {nextRack.name}
+              </span>
+            )}
+          </button>
+        </>
+      )}
+
       {/* Legend + mobile layout switch + Add Rack bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] sm:text-xs text-muted-foreground">
@@ -189,77 +302,109 @@ export function RackVisualView({
         </div>
       </div>
 
-      {visibleRacks.map((rack) => {
-        const rackDevices = allDevices.filter((d) => d.rack_name === rack.name);
-        const slotMap = new Map<string, Device>();
-        const unplaced: Device[] = [];
+      {currentRack &&
+        [currentRack].map((rack) => {
+          const rackDevices = allDevices.filter((d) => d.rack_name === rack.name);
+          const slotMap = new Map<string, Device>();
+          const unplaced: Device[] = [];
 
-        for (const d of rackDevices) {
-          if (
-            d.row_index &&
-            d.col_index &&
-            d.row_index >= 1 &&
-            d.row_index <= rack.rows &&
-            d.col_index >= 1 &&
-            d.col_index <= rack.cols
-          ) {
-            slotMap.set(`${d.row_index}-${d.col_index}`, d);
-          } else {
-            unplaced.push(d);
+          for (const d of rackDevices) {
+            if (
+              d.row_index &&
+              d.col_index &&
+              d.row_index >= 1 &&
+              d.row_index <= rack.rows &&
+              d.col_index >= 1 &&
+              d.col_index <= rack.cols
+            ) {
+              slotMap.set(`${d.row_index}-${d.col_index}`, d);
+            } else {
+              unplaced.push(d);
+            }
           }
-        }
 
-        const totalSlots = rack.rows * rack.cols;
-        const dutyCount = rackDevices.filter((d) => Boolean(d.tonight_duty)).length;
-        const colsArray = Array.from({ length: rack.cols }, (_, i) => i + 1);
-        const rowsArray = Array.from({ length: rack.rows }, (_, i) => i + 1);
+          const totalSlots = rack.rows * rack.cols;
+          const dutyCount = rackDevices.filter((d) => Boolean(d.tonight_duty)).length;
+          const colsArray = Array.from({ length: rack.cols }, (_, i) => i + 1);
+          const rowsArray = Array.from({ length: rack.rows }, (_, i) => i + 1);
 
-        return (
-          <div
-            key={rack.id}
-            className="rounded-xl sm:rounded-2xl border-2 border-zinc-200/90 bg-gradient-to-b from-zinc-100/80 to-zinc-50/90 shadow-xs overflow-hidden"
-          >
-            {/* Physical Rack Top Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white/90 px-3 py-2.5 sm:px-5 sm:py-3">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-white text-xs font-bold">
-                  {rack.rows}×{rack.cols}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                    <h3 className="text-sm sm:text-base font-bold tracking-tight">
-                      {rack.name}
-                    </h3>
-                    <Badge variant="secondary" className="font-mono text-[11px]">
-                      {rackDevices.length}/{totalSlots}
-                    </Badge>
-                    {dutyCount > 0 && (
-                      <Badge variant="duty" className="gap-1 text-[11px]">
-                        <PhoneCall className="h-3 w-3" />
-                        今晚 {dutyCount} 台
+          return (
+            <div
+              key={rack.id}
+              className="rounded-xl sm:rounded-2xl border-2 border-zinc-200/90 bg-gradient-to-b from-zinc-100/80 to-zinc-50/90 shadow-xs overflow-hidden"
+            >
+              {/* Physical Rack Top Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white/90 px-3 py-2.5 sm:px-5 sm:py-3">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-white text-xs font-bold">
+                    {rack.rows}×{rack.cols}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <h3 className="text-sm sm:text-base font-bold tracking-tight">
+                        {rack.name}
+                      </h3>
+                      <Badge variant="secondary" className="font-mono text-[11px]">
+                        {rackDevices.length}/{totalSlots}
                       </Badge>
+                      {dutyCount > 0 && (
+                        <Badge variant="duty" className="gap-1 text-[11px]">
+                          <PhoneCall className="h-3 w-3" />
+                          今晚 {dutyCount} 台
+                        </Badge>
+                      )}
+                    </div>
+                    {rack.notes && (
+                      <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5 truncate">
+                        {rack.notes}
+                      </p>
                     )}
                   </div>
-                  {rack.notes && (
-                    <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5 truncate">
-                      {rack.notes}
-                    </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {/* Inline Rack Prev/Next Switcher (always handy, especially < 2xl and mobile) */}
+                  {hasMultipleRacks && (
+                    <div className="inline-flex items-center rounded-lg border bg-muted/30 p-0.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={goPrevRack}
+                        title={prevRack ? `上一个：${prevRack.name}` : '上一个机架'}
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </Button>
+                      <span className="px-1.5 font-mono text-xs text-muted-foreground select-none">
+                        {activeRackIndex + 1} / {visibleRacks.length}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={goNextRack}
+                        title={nextRack ? `下一个：${nextRack.name}` : '下一个机架'}
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+
+                  {isAdmin && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 px-2 text-xs text-muted-foreground shrink-0"
+                      onClick={() => onEditRack(rack)}
+                    >
+                      <Settings2 className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">调整排/列</span>
+                    </Button>
                   )}
                 </div>
               </div>
-
-              {isAdmin && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-8 px-2 text-xs text-muted-foreground shrink-0"
-                  onClick={() => onEditRack(rack)}
-                >
-                  <Settings2 className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">调整排/列</span>
-                </Button>
-              )}
-            </div>
 
             {/* MOBILE COMPACT MODE (< md when mobileLayout === 'compact'): 3-column grid per row, zero horizontal scrolling! */}
             {mobileLayout === 'compact' && (
@@ -334,13 +479,18 @@ export function RackVisualView({
                                 <span className="font-mono text-[11px] font-bold text-zinc-900 truncate">
                                   {device.device_code}
                                 </span>
-                                {isDuty ? (
-                                  <PhoneCall className="h-3 w-3 text-violet-600 shrink-0" />
-                                ) : (
-                                  <span className="font-mono text-[9px] text-zinc-400 shrink-0">
-                                    {String(col).padStart(2, '0')}
-                                  </span>
-                                )}
+                                <div className="flex items-center gap-0.5 shrink-0">
+                                  {device.notes && (
+                                    <StickyNote className="h-2.5 w-2.5 text-amber-500" />
+                                  )}
+                                  {isDuty ? (
+                                    <PhoneCall className="h-3 w-3 text-violet-600" />
+                                  ) : (
+                                    <span className="font-mono text-[9px] text-zinc-400">
+                                      {String(col).padStart(2, '0')}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
 
                               <div className="font-mono text-[10px] text-zinc-700 truncate my-1">
@@ -544,11 +694,19 @@ export function RackVisualView({
                               </div>
                             )}
 
-                            {/* Header: Device Code */}
+                            {/* Header: Device Code + Note indicator */}
                             <div className="flex items-center justify-between gap-1">
                               <span className="font-mono text-xs font-bold tracking-tight text-zinc-900 truncate">
                                 {device.device_code}
                               </span>
+                              {device.notes && (
+                                <span
+                                  className="inline-flex items-center text-amber-500 shrink-0"
+                                  title={`备注：${device.notes}`}
+                                >
+                                  <StickyNote className="h-3 w-3" />
+                                </span>
+                              )}
                             </div>
 
                             {/* Phone number */}

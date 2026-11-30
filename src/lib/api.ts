@@ -166,6 +166,11 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ tonight_duty }),
       }),
+    updateNotes: (id: number, notes: string) =>
+      request<{ item: Device }>(`/api/devices/${id}/notes`, {
+        method: 'PATCH',
+        body: JSON.stringify({ notes }),
+      }),
     clearAllDuty: () =>
       request<{ ok: boolean; clearedCount: number }>('/api/devices/duty/clear', {
         method: 'POST',

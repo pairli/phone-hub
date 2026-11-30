@@ -9,7 +9,9 @@ import {
   Pencil,
   PhoneCall,
   QrCode,
+  Save,
   Smartphone,
+  StickyNote,
   Trash2,
   Wifi,
   WifiOff,
@@ -22,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -65,6 +68,7 @@ interface WifiReconnectDialogProps {
   isAdmin: boolean;
   onClose: () => void;
   onToggleDuty?: (deviceId: number, tonightDuty: boolean) => Promise<Device | null>;
+  onUpdateNotes?: (deviceId: number, notes: string) => Promise<Device | null>;
   onChangeWifi?: (deviceId: number, wifiId: number | null) => Promise<Device | null>;
   onMoveDevice?: (
     deviceId: number,
@@ -83,6 +87,7 @@ export function WifiReconnectDialog({
   isAdmin,
   onClose,
   onToggleDuty,
+  onUpdateNotes,
   onChangeWifi,
   onMoveDevice,
   onEditDevice,
@@ -92,6 +97,8 @@ export function WifiReconnectDialog({
   const [showPwd, setShowPwd] = useState(false);
   const [copiedField, setCopiedField] = useState<'phone' | 'ssid' | 'password' | null>(null);
   const [updatingDuty, setUpdatingDuty] = useState(false);
+  const [notesDraft, setNotesDraft] = useState('');
+  const [savingNotes, setSavingNotes] = useState(false);
   const [updatingWifi, setUpdatingWifi] = useState(false);
   const [showMoveBox, setShowMoveBox] = useState(false);
   const [moveRack, setMoveRack] = useState('');
@@ -111,6 +118,9 @@ export function WifiReconnectDialog({
       setMoveRack(target.device.rack_name || racks[0]?.name || '1号手机架');
       setMoveRow(String(target.device.row_index ?? 1));
       setMoveCol(String(target.device.col_index ?? 1));
+      setNotesDraft(target.device.notes ?? '');
+    } else {
+      setNotesDraft('');
     }
     if (!target || !target.ssid) {
       setQrUrl('');
@@ -149,6 +159,18 @@ export function WifiReconnectDialog({
       await onToggleDuty(device.id, !Boolean(device.tonight_duty));
     } finally {
       setUpdatingDuty(false);
+    }
+  }
+
+  async function handleSaveNotes() {
+    if (!device || !onUpdateNotes) return;
+    const trimmed = notesDraft.trim();
+    if (trimmed === (device.notes ?? '').trim()) return;
+    setSavingNotes(true);
+    try {
+      await onUpdateNotes(device.id, trimmed);
+    } finally {
+      setSavingNotes(false);
     }
   }
 
@@ -242,12 +264,63 @@ export function WifiReconnectDialog({
                   )}
                 </div>
 
-                {(device.model || device.notes) && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-muted-foreground">
-                    <span>{device.model || '未填型号'}</span>
-                    {device.notes && <span className="text-foreground">{device.notes}</span>}
+                {device.model && (
+                  <div className="flex items-center justify-between gap-2 border-t pt-2 text-muted-foreground">
+                    <span>设备型号</span>
+                    <span className="text-foreground font-medium">{device.model}</span>
                   </div>
                 )}
+
+                {/* Editable Notes for BOTH regular users & admins */}
+                <div className="border-t pt-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label
+                      htmlFor="device-quick-notes"
+                      className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+                    >
+                      <StickyNote className="h-3.5 w-3.5" />
+                      设备备注（所有人可查看与修改）
+                    </Label>
+                    {notesDraft.trim() !== (device.notes ?? '').trim() && (
+                      <span className="text-[11px] text-amber-600 font-medium">未保存</span>
+                    )}
+                  </div>
+                  <Textarea
+                    id="device-quick-notes"
+                    value={notesDraft}
+                    onChange={(e) => setNotesDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleSaveNotes();
+                      }
+                    }}
+                    placeholder="填写备注信息（如接听说明、异常记录、交接事项等）..."
+                    className="min-h-[64px] bg-background text-xs resize-y"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-muted-foreground">
+                      支持 Ctrl + Enter 快捷保存
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={
+                        notesDraft.trim() !== (device.notes ?? '').trim()
+                          ? 'default'
+                          : 'outline'
+                      }
+                      disabled={
+                        savingNotes || notesDraft.trim() === (device.notes ?? '').trim()
+                      }
+                      onClick={() => void handleSaveNotes()}
+                      className="h-7 px-2.5 text-xs"
+                    >
+                      <Save className="h-3 w-3" />
+                      {savingNotes ? '保存中...' : '保存备注'}
+                    </Button>
+                  </div>
+                </div>
 
                 <div className="border-t pt-2.5 space-y-1.5">
                   <Label className="text-xs text-muted-foreground">
