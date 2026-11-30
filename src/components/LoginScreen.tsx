@@ -58,9 +58,7 @@ export function LoginScreen({ onSuccess }: LoginScreenProps) {
               <Lock className="h-4 w-4 text-muted-foreground" />
               口令验证
             </CardTitle>
-            <CardDescription>
-              输入「普通口令」查看设备、标记状态及切换设备 Wi-Fi，或输入「管理员口令」管理全部配置与 Wi-Fi 密码库。
-            </CardDescription>
+            <CardDescription>输入访问口令进入系统</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">

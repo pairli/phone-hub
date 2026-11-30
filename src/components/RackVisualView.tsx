@@ -270,7 +270,7 @@ export function RackVisualView({
           </span>
           <span className="hidden md:inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-blue-700 font-medium">
             <ArrowLeftRight className="h-3 w-3" />
-            拖拽手机可移动槽位或互换位置
+            支持拖拽换位
           </span>
         </div>
 
@@ -785,7 +785,7 @@ export function RackVisualView({
             {unplaced.length > 0 && (
               <div className="border-t border-zinc-200 bg-white/80 px-3 py-3 sm:px-5">
                 <p className="text-xs font-medium text-muted-foreground mb-2">
-                  未分配具体排/列坐标的设备（{unplaced.length} 台，可拖入或点开指定坐标）
+                  未放上机架的设备（{unplaced.length} 台，可直接拖入上方空位）
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {unplaced.map((d) => (

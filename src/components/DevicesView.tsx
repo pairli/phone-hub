@@ -426,7 +426,7 @@ export function DevicesView({
                 <TableHead>设备编号</TableHead>
                 <TableHead>机架 / 坐标</TableHead>
                 <TableHead>手机号</TableHead>
-                <TableHead>连接 Wi-Fi（断链重连）</TableHead>
+                <TableHead>连接 Wi-Fi</TableHead>
                 <TableHead>今晚接听</TableHead>
                 <TableHead>机型 / 备注</TableHead>
                 {isAdmin && <TableHead className="text-right">操作</TableHead>}
@@ -577,7 +577,7 @@ export function DevicesView({
           <AlertDialogHeader>
             <AlertDialogTitle>清空所有「今晚接听」标记？</AlertDialogTitle>
             <AlertDialogDescription>
-              当前共有 {tonightDutyCount} 台手机被标记为「今晚接听」，清空后可重新挑选新一轮需要晚间接听的设备（不影响设备本身在线状态）。
+              将清空当前 {tonightDutyCount} 台设备的「今晚接听」标记，方便重新挑选。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -290,7 +290,7 @@ export function App() {
             <div className="min-w-0">
               <h1 className="text-sm font-bold leading-none truncate">Phone Hub</h1>
               <p className="text-[11px] text-muted-foreground mt-0.5 hidden sm:block">
-                机架手机 & Wi-Fi 断链重连管理
+                机架手机与 Wi-Fi 管理
               </p>
             </div>
           </div>
@@ -365,7 +365,7 @@ export function App() {
                   {stats?.tonight_duty_devices ?? 0}
                 </p>
                 <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate hidden sm:block">
-                  点击在机架上高亮今晚值守手机
+                  点击筛选今晚要接电话的手机
                 </p>
               </div>
               <div className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
@@ -389,7 +389,7 @@ export function App() {
                   {stats?.total_wifi ?? 0}
                 </p>
                 <p className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate hidden sm:block">
-                  {isAdmin ? '点击管理密码与二维码' : '点选手机查看对应密码'}
+                  {isAdmin ? '点击管理密码与二维码' : '点击手机查看连接信息'}
                 </p>
               </div>
               <div className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">

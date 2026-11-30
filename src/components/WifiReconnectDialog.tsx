@@ -241,7 +241,7 @@ export function WifiReconnectDialog({
             </div>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            iOS / Android 系统相机扫一扫直接连接
+            用手机相机扫码即可连接
           </p>
         </div>
 
@@ -364,9 +364,7 @@ export function WifiReconnectDialog({
             )}
           </DialogTitle>
           {!device && (
-            <DialogDescription>
-              使用手机相机或系统 Wi-Fi 扫一扫直接连接
-            </DialogDescription>
+            <DialogDescription>用手机相机扫码即可连接</DialogDescription>
           )}
         </DialogHeader>
 
@@ -427,7 +425,7 @@ export function WifiReconnectDialog({
                     <span className="text-muted-foreground">机架位置</span>
                     <span className="font-mono font-medium">
                       {device.rack_name}
-                      {device.shelf_slot ? ` · ${device.shelf_slot}` : '（未分配槽位）'}
+                      {device.shelf_slot ? ` · ${device.shelf_slot}` : ' · 未放槽位'}
                     </span>
                   </div>
 
@@ -444,7 +442,7 @@ export function WifiReconnectDialog({
                       className="inline-flex items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
                     >
                       <Wifi className="h-3.5 w-3.5" />
-                      <span>{device.wifi_ssid || '未绑定（点此设置）'}</span>
+                      <span>{device.wifi_ssid || '未设置，去选择'}</span>
                     </button>
                   </div>
                 </div>
@@ -463,9 +461,7 @@ export function WifiReconnectDialog({
                   }`}
                 >
                   <PhoneCall className="h-4 w-4" />
-                  {device.tonight_duty
-                    ? '已标记为「今晚接听」· 点击取消'
-                    : '标记为「今晚接听」（重点关注）'}
+                  {device.tonight_duty ? '已设为今晚接听 · 点击取消' : '设为今晚接听'}
                 </Button>
 
                 {/* Quick move / swap slot */}
@@ -480,13 +476,13 @@ export function WifiReconnectDialog({
                         onClick={() => setShowMoveBox(true)}
                       >
                         <ArrowLeftRight className="h-3.5 w-3.5" />
-                        移动 / 互换机架位置
+                        更换机位
                       </Button>
                     ) : (
                       <form onSubmit={handleQuickMove} className="space-y-2">
                         <div className="flex items-center justify-between">
                           <Label className="text-xs text-muted-foreground">
-                            移动到新槽位（若已有手机将自动互换）
+                            选择目标机位（已有设备会自动互换）
                           </Label>
                           <button
                             type="button"
@@ -545,19 +541,17 @@ export function WifiReconnectDialog({
               {/* TAB 2: Wi-Fi Info & QR */}
               <TabsContent value="wifi" className="space-y-3 mt-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">
-                    当前使用的 Wi-Fi（切换后自动显示对应密码与二维码）
-                  </Label>
+                  <Label className="text-xs text-muted-foreground">连接的 Wi-Fi</Label>
                   <Select
                     value={device.wifi_id ? String(device.wifi_id) : 'none'}
                     onValueChange={handleWifiSelect}
                     disabled={updatingWifi}
                   >
                     <SelectTrigger className="h-9 bg-background text-xs">
-                      <SelectValue placeholder="选择该设备连接的 Wi-Fi" />
+                      <SelectValue placeholder="选择 Wi-Fi" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">暂未绑定 Wi-Fi</SelectItem>
+                      <SelectItem value="none">暂未绑定</SelectItem>
                       {wifiList.map((w) => (
                         <SelectItem key={w.id} value={String(w.id)}>
                           {w.ssid} ({w.band})
@@ -578,11 +572,11 @@ export function WifiReconnectDialog({
                       htmlFor="device-quick-notes"
                       className="text-xs text-muted-foreground"
                     >
-                      设备备注（普通用户与管理员均可查看和修改）
+                      备注
                     </Label>
                     {hasUnsavedNotes && (
                       <Badge variant="warning" className="h-5 text-[10px]">
-                        有未保存修改
+                        未保存
                       </Badge>
                     )}
                   </div>
@@ -596,12 +590,12 @@ export function WifiReconnectDialog({
                         void handleSaveNotes();
                       }
                     }}
-                    placeholder="填写备注信息（如接听说明、SIM 卡情况、交接事项等）..."
+                    placeholder="记录接听说明、SIM 卡或交接备注..."
                     className="min-h-[160px] bg-background text-sm leading-relaxed resize-y"
                   />
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] text-muted-foreground">
-                      快捷键 Ctrl + Enter 保存
+                      Ctrl + Enter 保存
                     </span>
                     <Button
                       type="button"
@@ -610,7 +604,7 @@ export function WifiReconnectDialog({
                       onClick={() => void handleSaveNotes()}
                     >
                       <Save className="h-3.5 w-3.5" />
-                      {savingNotes ? '保存中...' : '保存备注'}
+                      {savingNotes ? '保存中...' : '保存'}
                     </Button>
                   </div>
                 </div>
@@ -661,7 +655,7 @@ export function WifiReconnectDialog({
           <AlertDialogHeader>
             <AlertDialogTitle>确认删除设备「{device?.device_code}」？</AlertDialogTitle>
             <AlertDialogDescription>
-              将永久移除该机位上的手机记录（手机号：{device?.phone_number || '未填'}），删除后该槽位会恢复为空位，此操作无法撤销。
+              删除后该机位会变为空位，无法恢复。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
