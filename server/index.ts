@@ -9,6 +9,7 @@ import { authRoutes } from './routes/auth.js';
 import { wifiRoutes } from './routes/wifi.js';
 import { deviceRoutes } from './routes/devices.js';
 import { rackRoutes } from './routes/racks.js';
+import { backupRoutes } from './routes/backup.js';
 import { requireAuth } from './auth.js';
 
 // Ensure database is initialized on boot
@@ -27,6 +28,7 @@ app.route('/api/auth', authRoutes);
 app.route('/api/racks', rackRoutes);
 app.route('/api/wifi', wifiRoutes);
 app.route('/api/devices', deviceRoutes);
+app.route('/api/backup', backupRoutes);
 
 app.get('/api/stats', requireAuth, (c) => {
   const db = getDb();

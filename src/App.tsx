@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Database,
   LogOut,
   PhoneCall,
   RefreshCw,
@@ -31,7 +32,10 @@ import {
   WifiReconnectDialog,
   type WifiReconnectTarget,
 } from '@/components/WifiReconnectDialog';
-import { ImportExportDialog } from '@/components/ImportExportDialog';
+import {
+  ImportExportDialog,
+  type ImportExportTab,
+} from '@/components/ImportExportDialog';
 
 export function App() {
   const [auth, setAuth] = useState<AuthState>({ authenticated: false, role: null });
@@ -63,6 +67,7 @@ export function App() {
   const [editingWifi, setEditingWifi] = useState<WifiNetwork | null>(null);
   const [reconnectTarget, setReconnectTarget] = useState<WifiReconnectTarget | null>(null);
   const [importExportOpen, setImportExportOpen] = useState(false);
+  const [importExportTab, setImportExportTab] = useState<ImportExportTab>('spreadsheet');
 
   const isAdmin = auth.role === 'admin';
 
@@ -301,6 +306,21 @@ export function App() {
               <span className="hidden sm:inline">{isAdmin ? '管理员模式' : '普通用户'}</span>
               <span className="sm:hidden">{isAdmin ? '管理员' : '普通'}</span>
             </Badge>
+            {isAdmin && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 px-2.5 text-xs"
+                onClick={() => {
+                  setImportExportTab('backup');
+                  setImportExportOpen(true);
+                }}
+                title="数据库备份与恢复"
+              >
+                <Database className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">备份</span>
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -463,7 +483,10 @@ export function App() {
               }}
               onDeleteDevice={handleDeleteDevice}
               onOpenWifiReconnect={setReconnectTarget}
-              onOpenImportExport={() => setImportExportOpen(true)}
+              onOpenImportExport={() => {
+                setImportExportTab('spreadsheet');
+                setImportExportOpen(true);
+              }}
             />
           </TabsContent>
 
@@ -541,6 +564,7 @@ export function App() {
 
       <ImportExportDialog
         open={importExportOpen}
+        initialTab={importExportTab}
         isAdmin={isAdmin}
         onClose={() => setImportExportOpen(false)}
         onImported={loadAll}

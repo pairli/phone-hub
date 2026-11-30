@@ -92,6 +92,27 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
+export function closeDb() {
+  if (dbInstance) {
+    try {
+      dbInstance.close();
+    } catch {
+      // ignore close errors
+    }
+    dbInstance = null;
+  }
+}
+
+export function createHotBackup(destPath: string) {
+  const db = getDb();
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  if (fs.existsSync(destPath)) {
+    fs.unlinkSync(destPath);
+  }
+  const escaped = destPath.replace(/'/g, "''");
+  db.exec(`VACUUM INTO '${escaped}'`);
+}
+
 export function ensureRackExists(db: DatabaseSync, rackName: string) {
   const trimmed = rackName.trim();
   if (!trimmed) return;

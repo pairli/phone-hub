@@ -216,4 +216,22 @@ export const api = {
     exportUrl: (format: 'csv' | 'xlsx', template = false) =>
       `/api/devices/export?format=${format}${template ? '&template=1' : ''}`,
   },
+
+  backup: {
+    downloadUrl: () => '/api/backup/download',
+    restore: (file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      return request<{
+        ok: boolean;
+        devicesCount: number;
+        wifiCount: number;
+        racksCount: number;
+        safetyBackup: string;
+      }>('/api/backup/restore', {
+        method: 'POST',
+        body: form,
+      });
+    },
+  },
 };
