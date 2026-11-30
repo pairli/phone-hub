@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -52,6 +53,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Separator } from '@/components/ui/separator';
 
+export type DeviceModalTab = 'info' | 'wifi' | 'notes';
+
 export interface WifiReconnectTarget {
   ssid: string | null;
   password: string;
@@ -59,6 +62,7 @@ export interface WifiReconnectTarget {
   band?: string | null;
   location?: string | null;
   device?: Device;
+  initialTab?: DeviceModalTab;
 }
 
 interface WifiReconnectDialogProps {
@@ -93,6 +97,7 @@ export function WifiReconnectDialog({
   onEditDevice,
   onDeleteDevice,
 }: WifiReconnectDialogProps) {
+  const [activeTab, setActiveTab] = useState<DeviceModalTab>('info');
   const [qrUrl, setQrUrl] = useState<string>('');
   const [showPwd, setShowPwd] = useState(false);
   const [copiedField, setCopiedField] = useState<'phone' | 'ssid' | 'password' | null>(null);
@@ -109,11 +114,18 @@ export function WifiReconnectDialog({
   const [deleting, setDeleting] = useState(false);
 
   const device = target?.device;
+  const deviceId = device?.id ?? null;
+
+  // Reset tab only when switching to a different device / newly opened modal
+  useEffect(() => {
+    if (!target) return;
+    setActiveTab(target.initialTab ?? (target.device ? 'info' : 'wifi'));
+    setShowMoveBox(false);
+  }, [deviceId, target?.initialTab, Boolean(target)]);
 
   useEffect(() => {
     setShowPwd(false);
     setCopiedField(null);
-    setShowMoveBox(false);
     if (target?.device) {
       setMoveRack(target.device.rack_name || racks[0]?.name || '1号手机架');
       setMoveRow(String(target.device.row_index ?? 1));
@@ -204,14 +216,133 @@ export function WifiReconnectDialog({
     }
   }
 
+  function renderWifiCredentials() {
+    if (!target) return null;
+    if (!target.ssid) {
+      return (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-8 text-center text-muted-foreground">
+          <WifiOff className="h-8 w-8 mb-2 opacity-60" />
+          <p className="text-xs">暂未绑定 Wi-Fi，请在上方下拉框中选择</p>
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-col items-center justify-center rounded-xl border bg-white p-3.5">
+          {qrUrl ? (
+            <img
+              src={qrUrl}
+              alt={`Wi-Fi ${target.ssid} 二维码`}
+              className="h-44 w-44 rounded-md"
+            />
+          ) : (
+            <div className="flex h-44 w-44 items-center justify-center text-muted-foreground">
+              <QrCode className="h-10 w-10 animate-pulse" />
+            </div>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">
+            iOS / Android 系统相机扫一扫直接连接
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span>Wi-Fi SSID</span>
+                {target.band && (
+                  <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                    {target.band}
+                  </Badge>
+                )}
+                <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+                  {target.securityType === 'nopass' ? '无密码' : target.securityType}
+                </Badge>
+              </div>
+              <p className="truncate font-mono text-sm font-semibold mt-0.5">
+                {target.ssid}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleCopy('ssid', target.ssid!)}
+            >
+              {copiedField === 'ssid' ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              复制
+            </Button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2">
+            <div className="min-w-0">
+              <div className="text-xs text-muted-foreground">Wi-Fi 密码</div>
+              {target.securityType === 'nopass' ? (
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  开放网络（无密码）
+                </p>
+              ) : (
+                <p className="truncate font-mono text-sm font-semibold mt-0.5 select-all">
+                  {showPwd ? target.password || '(空)' : '••••••••••••'}
+                </p>
+              )}
+            </div>
+            {target.securityType !== 'nopass' && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => setShowPwd((v) => !v)}
+                  title={showPwd ? '隐藏密码' : '显示密码'}
+                >
+                  {showPwd ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="default"
+                  onClick={() => handleCopy('password', target.password)}
+                >
+                  {copiedField === 'password' ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  复制密码
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {target.location && (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground px-1">
+              <MapPin className="h-3.5 w-3.5 shrink-0" />
+              <span>路由器位置：{target.location}</span>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const hasUnsavedNotes =
+    Boolean(device) && notesDraft.trim() !== (device?.notes ?? '').trim();
+  const hasSavedNotes = Boolean(device?.notes && device.notes.trim().length > 0);
+
   return (
     <Dialog open={Boolean(target)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle className="flex flex-wrap items-center gap-2 pr-6">
             {device ? (
               <>
-                <Smartphone className="h-5 w-5 text-primary" />
+                <Smartphone className="h-5 w-5 text-primary shrink-0" />
                 <span className="font-mono">{device.device_code}</span>
                 {device.shelf_slot && (
                   <Badge variant="secondary" className="font-mono text-xs">
@@ -227,150 +358,119 @@ export function WifiReconnectDialog({
               </>
             ) : (
               <>
-                <Wifi className="h-5 w-5 text-primary" />
+                <Wifi className="h-5 w-5 text-primary shrink-0" />
                 Wi-Fi 重连信息与二维码
               </>
             )}
           </DialogTitle>
-          <DialogDescription>
-            {device
-              ? '可标记是否「今晚接听」、切换该机当前连接的 Wi-Fi，并查看密码或扫码重连'
-              : '使用手机相机或系统 Wi-Fi 扫一扫直接连接'}
-          </DialogDescription>
+          {!device && (
+            <DialogDescription>
+              使用手机相机或系统 Wi-Fi 扫一扫直接连接
+            </DialogDescription>
+          )}
         </DialogHeader>
 
-        {target && (
+        {target && !device && renderWifiCredentials()}
+
+        {target && device && (
           <div className="space-y-4">
-            {/* Device details + status + Wi-Fi selector (available to BOTH viewer & admin) */}
-            {device && (
-              <div className="rounded-lg border bg-muted/35 p-3 space-y-3 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">对应手机号</span>
-                  {device.phone_number ? (
-                    <button
-                      type="button"
-                      onClick={() => handleCopy('phone', device.phone_number)}
-                      className="inline-flex items-center gap-1.5 font-mono text-sm font-semibold hover:text-primary cursor-pointer"
-                    >
-                      {device.phone_number}
-                      {copiedField === 'phone' ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5 text-muted-foreground" />
-                      )}
-                    </button>
-                  ) : (
-                    <span className="text-muted-foreground">未填</span>
+            <Tabs
+              value={activeTab}
+              onValueChange={(v) => setActiveTab(v as DeviceModalTab)}
+            >
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="info" className="text-xs sm:text-sm">
+                  <Smartphone className="h-3.5 w-3.5" />
+                  基础信息
+                </TabsTrigger>
+                <TabsTrigger value="wifi" className="text-xs sm:text-sm">
+                  <Wifi className="h-3.5 w-3.5" />
+                  Wi-Fi
+                </TabsTrigger>
+                <TabsTrigger value="notes" className="relative text-xs sm:text-sm">
+                  <StickyNote className="h-3.5 w-3.5" />
+                  备注
+                  {(hasSavedNotes || hasUnsavedNotes) && (
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        hasUnsavedNotes ? 'bg-rose-500' : 'bg-amber-500'
+                      }`}
+                    />
                   )}
-                </div>
+                </TabsTrigger>
+              </TabsList>
 
-                {device.model && (
-                  <div className="flex items-center justify-between gap-2 border-t pt-2 text-muted-foreground">
-                    <span>设备型号</span>
-                    <span className="text-foreground font-medium">{device.model}</span>
-                  </div>
-                )}
-
-                {/* Editable Notes for BOTH regular users & admins */}
-                <div className="border-t pt-2.5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <Label
-                      htmlFor="device-quick-notes"
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground"
-                    >
-                      <StickyNote className="h-3.5 w-3.5" />
-                      设备备注（所有人可查看与修改）
-                    </Label>
-                    {notesDraft.trim() !== (device.notes ?? '').trim() && (
-                      <span className="text-[11px] text-amber-600 font-medium">未保存</span>
+              {/* TAB 1: Basic Info */}
+              <TabsContent value="info" className="space-y-3 mt-3">
+                <div className="rounded-lg border bg-muted/30 divide-y text-xs">
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <span className="text-muted-foreground">对应手机号</span>
+                    {device.phone_number ? (
+                      <button
+                        type="button"
+                        onClick={() => handleCopy('phone', device.phone_number)}
+                        className="inline-flex items-center gap-1.5 font-mono text-sm font-semibold hover:text-primary cursor-pointer"
+                      >
+                        {device.phone_number}
+                        {copiedField === 'phone' ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                        )}
+                      </button>
+                    ) : (
+                      <span className="text-muted-foreground">未填</span>
                     )}
                   </div>
-                  <Textarea
-                    id="device-quick-notes"
-                    value={notesDraft}
-                    onChange={(e) => setNotesDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                        e.preventDefault();
-                        void handleSaveNotes();
-                      }
-                    }}
-                    placeholder="填写备注信息（如接听说明、异常记录、交接事项等）..."
-                    className="min-h-[64px] bg-background text-xs resize-y"
-                  />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] text-muted-foreground">
-                      支持 Ctrl + Enter 快捷保存
+
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <span className="text-muted-foreground">机架位置</span>
+                    <span className="font-mono font-medium">
+                      {device.rack_name}
+                      {device.shelf_slot ? ` · ${device.shelf_slot}` : '（未分配槽位）'}
                     </span>
-                    <Button
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <span className="text-muted-foreground">设备型号</span>
+                    <span className="font-medium">{device.model || '未填'}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <span className="text-muted-foreground">当前 Wi-Fi</span>
+                    <button
                       type="button"
-                      size="sm"
-                      variant={
-                        notesDraft.trim() !== (device.notes ?? '').trim()
-                          ? 'default'
-                          : 'outline'
-                      }
-                      disabled={
-                        savingNotes || notesDraft.trim() === (device.notes ?? '').trim()
-                      }
-                      onClick={() => void handleSaveNotes()}
-                      className="h-7 px-2.5 text-xs"
+                      onClick={() => setActiveTab('wifi')}
+                      className="inline-flex items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
                     >
-                      <Save className="h-3 w-3" />
-                      {savingNotes ? '保存中...' : '保存备注'}
-                    </Button>
+                      <Wifi className="h-3.5 w-3.5" />
+                      <span>{device.wifi_ssid || '未绑定（点此设置）'}</span>
+                    </button>
                   </div>
                 </div>
 
-                <div className="border-t pt-2.5 space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">
-                    晚间接听重点关注（每天可自由标记或一键清空）
-                  </Label>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={device.tonight_duty ? 'default' : 'outline'}
-                    disabled={updatingDuty}
-                    onClick={handleDutyToggle}
-                    className={`w-full h-8 text-xs justify-center ${
-                      device.tonight_duty
-                        ? 'bg-violet-600 hover:bg-violet-700 text-white'
-                        : 'border-violet-200 text-violet-700 hover:bg-violet-50'
-                    }`}
-                  >
-                    <PhoneCall className="h-3.5 w-3.5" />
-                    {device.tonight_duty
-                      ? '已标记为「今晚接听」· 点击取消'
-                      : '标记为「今晚接听」（重点关注）'}
-                  </Button>
-                </div>
+                {/* Tonight duty toggle */}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={device.tonight_duty ? 'default' : 'outline'}
+                  disabled={updatingDuty}
+                  onClick={handleDutyToggle}
+                  className={`w-full h-9 text-xs justify-center ${
+                    device.tonight_duty
+                      ? 'bg-violet-600 hover:bg-violet-700 text-white'
+                      : 'border-violet-200 text-violet-700 hover:bg-violet-50'
+                  }`}
+                >
+                  <PhoneCall className="h-4 w-4" />
+                  {device.tonight_duty
+                    ? '已标记为「今晚接听」· 点击取消'
+                    : '标记为「今晚接听」（重点关注）'}
+                </Button>
 
-                <div className="border-t pt-2.5 space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">
-                    当前使用的 Wi-Fi（切换后自动显示对应密码与二维码）
-                  </Label>
-                  <Select
-                    value={device.wifi_id ? String(device.wifi_id) : 'none'}
-                    onValueChange={handleWifiSelect}
-                    disabled={updatingWifi}
-                  >
-                    <SelectTrigger className="h-8 bg-background text-xs">
-                      <SelectValue placeholder="选择该设备连接的 Wi-Fi" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">暂未绑定 Wi-Fi</SelectItem>
-                      {wifiList.map((w) => (
-                        <SelectItem key={w.id} value={String(w.id)}>
-                          {w.ssid} ({w.band})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Touch-friendly slot move / swap control */}
+                {/* Quick move / swap slot */}
                 {onMoveDevice && (
-                  <div className="border-t pt-2.5">
+                  <div className="rounded-lg border bg-muted/20 p-2.5">
                     {!showMoveBox ? (
                       <Button
                         type="button"
@@ -380,13 +480,13 @@ export function WifiReconnectDialog({
                         onClick={() => setShowMoveBox(true)}
                       >
                         <ArrowLeftRight className="h-3.5 w-3.5" />
-                        移动 / 互换机架位置（手机端快捷操作）
+                        移动 / 互换机架位置
                       </Button>
                     ) : (
                       <form onSubmit={handleQuickMove} className="space-y-2">
                         <div className="flex items-center justify-between">
                           <Label className="text-xs text-muted-foreground">
-                            移动到新槽位（若目标已有手机将自动互换）
+                            移动到新槽位（若已有手机将自动互换）
                           </Label>
                           <button
                             type="button"
@@ -440,121 +540,85 @@ export function WifiReconnectDialog({
                     )}
                   </div>
                 )}
-              </div>
-            )}
+              </TabsContent>
 
-            {/* Wi-Fi QR + Credentials */}
-            {target.ssid ? (
-              <>
-                <div className="flex flex-col items-center justify-center rounded-xl border bg-white p-4">
-                  {qrUrl ? (
-                    <img
-                      src={qrUrl}
-                      alt={`Wi-Fi ${target.ssid} 二维码`}
-                      className="h-44 w-44 rounded-md"
-                    />
-                  ) : (
-                    <div className="flex h-44 w-44 items-center justify-center text-muted-foreground">
-                      <QrCode className="h-10 w-10 animate-pulse" />
-                    </div>
-                  )}
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    iOS / Android 相机或系统 Wi-Fi 扫一扫直接连接
-                  </p>
+              {/* TAB 2: Wi-Fi Info & QR */}
+              <TabsContent value="wifi" className="space-y-3 mt-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    当前使用的 Wi-Fi（切换后自动显示对应密码与二维码）
+                  </Label>
+                  <Select
+                    value={device.wifi_id ? String(device.wifi_id) : 'none'}
+                    onValueChange={handleWifiSelect}
+                    disabled={updatingWifi}
+                  >
+                    <SelectTrigger className="h-9 bg-background text-xs">
+                      <SelectValue placeholder="选择该设备连接的 Wi-Fi" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">暂未绑定 Wi-Fi</SelectItem>
+                      {wifiList.map((w) => (
+                        <SelectItem key={w.id} value={String(w.id)}>
+                          {w.ssid} ({w.band})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <span>Wi-Fi SSID</span>
-                        {target.band && (
-                          <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                            {target.band}
-                          </Badge>
-                        )}
-                        <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
-                          {target.securityType === 'nopass' ? '无密码' : target.securityType}
-                        </Badge>
-                      </div>
-                      <p className="truncate font-mono text-sm font-semibold mt-0.5">
-                        {target.ssid}
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleCopy('ssid', target.ssid!)}
-                    >
-                      {copiedField === 'ssid' ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                      复制
-                    </Button>
-                  </div>
+                {renderWifiCredentials()}
+              </TabsContent>
 
-                  <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2">
-                    <div className="min-w-0">
-                      <div className="text-xs text-muted-foreground">Wi-Fi 密码</div>
-                      {target.securityType === 'nopass' ? (
-                        <p className="text-sm text-muted-foreground mt-0.5">
-                          开放网络（无密码）
-                        </p>
-                      ) : (
-                        <p className="truncate font-mono text-sm font-semibold mt-0.5 select-all">
-                          {showPwd ? target.password || '(空)' : '••••••••••••'}
-                        </p>
-                      )}
-                    </div>
-                    {target.securityType !== 'nopass' && (
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => setShowPwd((v) => !v)}
-                          title={showPwd ? '隐藏密码' : '显示密码'}
-                        >
-                          {showPwd ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="default"
-                          onClick={() => handleCopy('password', target.password)}
-                        >
-                          {copiedField === 'password' ? (
-                            <Check className="h-3.5 w-3.5" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" />
-                          )}
-                          复制密码
-                        </Button>
-                      </div>
+              {/* TAB 3: Editable Notes */}
+              <TabsContent value="notes" className="space-y-3 mt-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label
+                      htmlFor="device-quick-notes"
+                      className="text-xs text-muted-foreground"
+                    >
+                      设备备注（普通用户与管理员均可查看和修改）
+                    </Label>
+                    {hasUnsavedNotes && (
+                      <Badge variant="warning" className="h-5 text-[10px]">
+                        有未保存修改
+                      </Badge>
                     )}
                   </div>
-
-                  {target.location && (
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground px-1">
-                      <MapPin className="h-3.5 w-3.5 shrink-0" />
-                      <span>路由器位置：{target.location}</span>
-                    </div>
-                  )}
+                  <Textarea
+                    id="device-quick-notes"
+                    value={notesDraft}
+                    onChange={(e) => setNotesDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleSaveNotes();
+                      }
+                    }}
+                    placeholder="填写备注信息（如接听说明、SIM 卡情况、交接事项等）..."
+                    className="min-h-[160px] bg-background text-sm leading-relaxed resize-y"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-muted-foreground">
+                      快捷键 Ctrl + Enter 保存
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={savingNotes || !hasUnsavedNotes}
+                      onClick={() => void handleSaveNotes()}
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      {savingNotes ? '保存中...' : '保存备注'}
+                    </Button>
+                  </div>
                 </div>
-              </>
-            ) : (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-6 text-center text-muted-foreground">
-                <WifiOff className="h-7 w-7 mb-1.5 opacity-60" />
-                <p className="text-xs">暂未绑定 Wi-Fi，可在上方下拉框中直接选择</p>
-              </div>
-            )}
+              </TabsContent>
+            </Tabs>
 
-            {/* Admin-only edit & delete actions */}
-            {isAdmin && device && (
+            {/* Admin-only edit & delete footer */}
+            {isAdmin && (
               <>
                 <Separator />
                 <DialogFooter className="sm:justify-between">
@@ -583,7 +647,7 @@ export function WifiReconnectDialog({
                     )}
                   </div>
                   <Button variant="ghost" size="sm" onClick={onClose}>
-                    完成
+                    关闭
                   </Button>
                 </DialogFooter>
               </>

@@ -134,7 +134,7 @@ export function DevicesView({
     if (ok) toast.success(`已复制手机号：${phone}`);
   }
 
-  function triggerReconnect(device: Device) {
+  function triggerReconnect(device: Device, initialTab?: 'info' | 'wifi' | 'notes') {
     onOpenWifiReconnect({
       ssid: device.wifi_ssid,
       password: device.wifi_password ?? '',
@@ -142,6 +142,7 @@ export function DevicesView({
       band: device.wifi_band,
       location: device.wifi_location,
       device,
+      initialTab,
     });
   }
 
@@ -477,7 +478,7 @@ export function DevicesView({
                           size="sm"
                           variant="outline"
                           className="h-7 px-2.5 text-xs shrink-0"
-                          onClick={() => triggerReconnect(device)}
+                          onClick={() => triggerReconnect(device, 'wifi')}
                         >
                           <QrCode className="h-3.5 w-3.5" />
                           密码 / 扫码
