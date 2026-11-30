@@ -191,7 +191,7 @@ export function RackVisualView({
 
   return (
     <div className="relative space-y-4 sm:space-y-6">
-      {/* Desktop wide-screen floating Left / Right Rack Switch Arrows in the side gutters */}
+      {/* Desktop wide-screen high-contrast floating Left / Right Rack Switch Arrows */}
       {visibleRacks.length > 0 && (
         <>
           <button
@@ -200,20 +200,23 @@ export function RackVisualView({
             onClick={goPrevRack}
             title={
               prevRack
-                ? `切换到上一个机架：${prevRack.name} (←)`
+                ? `切换到上一个机架：${prevRack.name} (快捷键 ←)`
                 : '当前仅 1 个机架，新增更多机架后可左右切换'
             }
             aria-label="上一个机架"
             className={cn(
-              'hidden 2xl:flex fixed left-4 top-1/2 -translate-y-1/2 z-20 flex-col items-center justify-center gap-1.5 w-12 py-5 rounded-2xl border bg-white/90 backdrop-blur shadow-sm transition-all',
+              'hidden xl:flex fixed left-3 2xl:left-6 top-1/2 -translate-y-1/2 z-30 flex-col items-center justify-center gap-1.5 w-16 py-6 rounded-2xl border-2 transition-all',
               hasMultipleRacks
-                ? 'border-zinc-200 text-zinc-700 hover:border-zinc-900 hover:bg-white hover:shadow-md hover:scale-105 cursor-pointer'
-                : 'border-zinc-200/60 text-zinc-300 opacity-50 cursor-not-allowed'
+                ? 'border-zinc-900 bg-zinc-900 text-white shadow-xl ring-4 ring-white/80 hover:bg-zinc-800 hover:scale-105 active:scale-95 cursor-pointer'
+                : 'border-zinc-300 bg-white/85 text-zinc-400 shadow-sm opacity-60 cursor-not-allowed'
             )}
           >
-            <ChevronLeft className="h-6 w-6" />
+            <ChevronLeft className="h-7 w-7 stroke-[2.5]" />
+            <span className="text-[11px] font-semibold leading-none">
+              {hasMultipleRacks ? '上一架' : '1/1'}
+            </span>
             {prevRack && (
-              <span className="max-w-[40px] truncate text-[10px] font-medium leading-tight text-muted-foreground">
+              <span className="max-w-[54px] truncate text-[10px] text-zinc-300 leading-tight px-1">
                 {prevRack.name}
               </span>
             )}
@@ -225,20 +228,23 @@ export function RackVisualView({
             onClick={goNextRack}
             title={
               nextRack
-                ? `切换到下一个机架：${nextRack.name} (→)`
+                ? `切换到下一个机架：${nextRack.name} (快捷键 →)`
                 : '当前仅 1 个机架，新增更多机架后可左右切换'
             }
             aria-label="下一个机架"
             className={cn(
-              'hidden 2xl:flex fixed right-4 top-1/2 -translate-y-1/2 z-20 flex-col items-center justify-center gap-1.5 w-12 py-5 rounded-2xl border bg-white/90 backdrop-blur shadow-sm transition-all',
+              'hidden xl:flex fixed right-3 2xl:right-6 top-1/2 -translate-y-1/2 z-30 flex-col items-center justify-center gap-1.5 w-16 py-6 rounded-2xl border-2 transition-all',
               hasMultipleRacks
-                ? 'border-zinc-200 text-zinc-700 hover:border-zinc-900 hover:bg-white hover:shadow-md hover:scale-105 cursor-pointer'
-                : 'border-zinc-200/60 text-zinc-300 opacity-50 cursor-not-allowed'
+                ? 'border-zinc-900 bg-zinc-900 text-white shadow-xl ring-4 ring-white/80 hover:bg-zinc-800 hover:scale-105 active:scale-95 cursor-pointer'
+                : 'border-zinc-300 bg-white/85 text-zinc-400 shadow-sm opacity-60 cursor-not-allowed'
             )}
           >
-            <ChevronRight className="h-6 w-6" />
+            <ChevronRight className="h-7 w-7 stroke-[2.5]" />
+            <span className="text-[11px] font-semibold leading-none">
+              {hasMultipleRacks ? '下一架' : '1/1'}
+            </span>
             {nextRack && (
-              <span className="max-w-[40px] truncate text-[10px] font-medium leading-tight text-muted-foreground">
+              <span className="max-w-[54px] truncate text-[10px] text-zinc-300 leading-tight px-1">
                 {nextRack.name}
               </span>
             )}
@@ -362,31 +368,53 @@ export function RackVisualView({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {/* Inline Rack Prev/Next Switcher (always handy, especially < 2xl and mobile) */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {/* Prominent Inline Rack Switcher (works great on all screen sizes & mobile) */}
                   {hasMultipleRacks && (
-                    <div className="inline-flex items-center rounded-lg border bg-muted/30 p-0.5">
+                    <div className="inline-flex items-center gap-1.5">
                       <Button
                         type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
+                        size="sm"
+                        variant="default"
+                        className="h-8 px-2.5 text-xs shadow-xs"
                         onClick={goPrevRack}
                         title={prevRack ? `上一个：${prevRack.name}` : '上一个机架'}
                       >
                         <ChevronLeft className="h-4 w-4" />
+                        <span className="hidden sm:inline">上一架</span>
                       </Button>
-                      <span className="px-1.5 font-mono text-xs text-muted-foreground select-none">
+
+                      <div className="hidden md:inline-flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5">
+                        {visibleRacks.map((r, idx) => (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => setActiveRackIndex(idx)}
+                            className={cn(
+                              'rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer',
+                              idx === activeRackIndex
+                                ? 'bg-white text-zinc-900 shadow-xs'
+                                : 'text-zinc-500 hover:text-zinc-900'
+                            )}
+                          >
+                            {r.name}
+                          </button>
+                        ))}
+                      </div>
+
+                      <span className="md:hidden px-1 font-mono text-xs font-semibold text-zinc-700 select-none">
                         {activeRackIndex + 1} / {visibleRacks.length}
                       </span>
+
                       <Button
                         type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
+                        size="sm"
+                        variant="default"
+                        className="h-8 px-2.5 text-xs shadow-xs"
                         onClick={goNextRack}
                         title={nextRack ? `下一个：${nextRack.name}` : '下一个机架'}
                       >
+                        <span className="hidden sm:inline">下一架</span>
                         <ChevronRight className="h-4 w-4" />
                       </Button>
                     </div>
