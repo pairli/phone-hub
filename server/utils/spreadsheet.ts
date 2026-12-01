@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 export interface ExportDeviceRow {
   device_code: string;
   phone_number: string;
+  lock_passcode: string;
   rack_name: string;
   shelf_slot: string;
   wifi_ssid: string;
@@ -18,6 +19,7 @@ export interface ParsedImportRow {
   rowNumber: number;
   device_code: string;
   phone_number: string;
+  lock_passcode: string;
   rack_name: string;
   shelf_slot: string;
   wifi_ssid: string;
@@ -31,6 +33,7 @@ export interface ParsedImportRow {
 const HEADERS = [
   { key: 'device_code', label: '设备编号', width: 16 },
   { key: 'phone_number', label: '手机号', width: 18 },
+  { key: 'lock_passcode', label: '锁屏密码', width: 14 },
   { key: 'rack_name', label: '机架分组', width: 16 },
   { key: 'shelf_slot', label: '架位', width: 14 },
   { key: 'wifi_ssid', label: 'Wi-Fi SSID', width: 22 },
@@ -72,6 +75,7 @@ export function buildCsv(rows: ExportDeviceRow[]): string {
     [
       row.device_code,
       row.phone_number,
+      row.lock_passcode,
       row.rack_name,
       row.shelf_slot,
       row.wifi_ssid,
@@ -116,6 +120,7 @@ export async function buildXlsx(rows: ExportDeviceRow[]): Promise<Buffer> {
     sheet.addRow({
       device_code: row.device_code,
       phone_number: row.phone_number,
+      lock_passcode: row.lock_passcode,
       rack_name: row.rack_name,
       shelf_slot: row.shelf_slot,
       wifi_ssid: row.wifi_ssid,
@@ -126,8 +131,9 @@ export async function buildXlsx(rows: ExportDeviceRow[]): Promise<Buffer> {
     });
   }
 
-  // Format phone numbers & device codes as text so Excel won't turn them into scientific notation
+  // Format phone numbers, lock passcodes & device codes as text so Excel won't strip leading zeros
   sheet.getColumn('phone_number').numFmt = '@';
+  sheet.getColumn('lock_passcode').numFmt = '@';
   sheet.getColumn('device_code').numFmt = '@';
   sheet.getColumn('wifi_password').numFmt = '@';
 
@@ -140,6 +146,7 @@ export function buildTemplateRows(): ExportDeviceRow[] {
     {
       device_code: 'A1-01',
       phone_number: '13800138001',
+      lock_passcode: '123456',
       rack_name: '1号手机架',
       shelf_slot: '1层-01',
       wifi_ssid: 'Rack-AP-01-5G',
@@ -210,6 +217,12 @@ const HEADER_ALIASES: Record<string, keyof Omit<ParsedImportRow, 'rowNumber' | '
   电话号码: 'phone_number',
   phone_number: 'phone_number',
   phone: 'phone_number',
+  锁屏密码: 'lock_passcode',
+  手机密码: 'lock_passcode',
+  解锁密码: 'lock_passcode',
+  开机密码: 'lock_passcode',
+  lock_passcode: 'lock_passcode',
+  passcode: 'lock_passcode',
   机架分组: 'rack_name',
   机架: 'rack_name',
   分组: 'rack_name',
@@ -267,6 +280,7 @@ function mapMatrixToRows(matrix: string[][]): ParsedImportRow[] {
       rowNumber: r + 1,
       device_code: '',
       phone_number: '',
+      lock_passcode: '',
       rack_name: '默认机架',
       shelf_slot: '',
       wifi_ssid: '',

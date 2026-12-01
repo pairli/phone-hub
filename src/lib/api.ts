@@ -124,6 +124,7 @@ export const api = {
     create: (payload: {
       device_code: string;
       phone_number: string;
+      lock_passcode: string;
       rack_name: string;
       shelf_slot: string;
       row_index: number | null;
@@ -142,6 +143,7 @@ export const api = {
       payload: {
         device_code: string;
         phone_number: string;
+        lock_passcode: string;
         rack_name: string;
         shelf_slot: string;
         row_index: number | null;

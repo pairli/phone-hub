@@ -42,6 +42,7 @@ export function getDb(): DatabaseSync {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       device_code TEXT NOT NULL UNIQUE,
       phone_number TEXT NOT NULL DEFAULT '',
+      lock_passcode TEXT NOT NULL DEFAULT '',
       rack_name TEXT NOT NULL DEFAULT '1号手机架',
       shelf_slot TEXT NOT NULL DEFAULT '',
       row_index INTEGER,
@@ -72,6 +73,9 @@ export function getDb(): DatabaseSync {
   }
   if (!colNames.has('tonight_duty')) {
     db.exec('ALTER TABLE devices ADD COLUMN tonight_duty INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!colNames.has('lock_passcode')) {
+    db.exec("ALTER TABLE devices ADD COLUMN lock_passcode TEXT NOT NULL DEFAULT ''");
   }
 
   // Ensure at least one default rack exists if racks table is empty

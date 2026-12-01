@@ -100,7 +100,10 @@ export function WifiReconnectDialog({
   const [activeTab, setActiveTab] = useState<DeviceModalTab>('info');
   const [qrUrl, setQrUrl] = useState<string>('');
   const [showPwd, setShowPwd] = useState(false);
-  const [copiedField, setCopiedField] = useState<'phone' | 'ssid' | 'password' | null>(null);
+  const [showLockPasscode, setShowLockPasscode] = useState(false);
+  const [copiedField, setCopiedField] = useState<
+    'phone' | 'lock' | 'ssid' | 'password' | null
+  >(null);
   const [updatingDuty, setUpdatingDuty] = useState(false);
   const [notesDraft, setNotesDraft] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
@@ -125,6 +128,7 @@ export function WifiReconnectDialog({
 
   useEffect(() => {
     setShowPwd(false);
+    setShowLockPasscode(false);
     setCopiedField(null);
     if (target?.device) {
       setMoveRack(target.device.rack_name || racks[0]?.name || '1号手机架');
@@ -151,12 +155,21 @@ export function WifiReconnectDialog({
     };
   }, [target, racks]);
 
-  async function handleCopy(field: 'phone' | 'ssid' | 'password', value: string) {
+  async function handleCopy(
+    field: 'phone' | 'lock' | 'ssid' | 'password',
+    value: string
+  ) {
     const ok = await copyText(value);
     if (ok) {
       setCopiedField(field);
       const label =
-        field === 'phone' ? '手机号' : field === 'ssid' ? 'Wi-Fi 名称 (SSID)' : 'Wi-Fi 密码';
+        field === 'phone'
+          ? '手机号'
+          : field === 'lock'
+            ? '锁屏密码'
+            : field === 'ssid'
+              ? 'Wi-Fi 名称 (SSID)'
+              : 'Wi-Fi 密码';
       toast.success(`已复制 ${label}`);
       setTimeout(() => setCopiedField(null), 1800);
     } else {
@@ -416,6 +429,47 @@ export function WifiReconnectDialog({
                           <Copy className="h-3.5 w-3.5 text-muted-foreground" />
                         )}
                       </button>
+                    ) : (
+                      <span className="text-muted-foreground">未填</span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <span className="text-muted-foreground">锁屏密码</span>
+                    {device.lock_passcode ? (
+                      <div className="inline-flex items-center gap-1">
+                        <span className="font-mono text-sm font-semibold tracking-wider select-all">
+                          {showLockPasscode ? device.lock_passcode : '••••••'}
+                        </span>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          onClick={() => setShowLockPasscode((v) => !v)}
+                          title={showLockPasscode ? '隐藏锁屏密码' : '显示锁屏密码'}
+                        >
+                          {showLockPasscode ? (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          ) : (
+                            <Eye className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          onClick={() => handleCopy('lock', device.lock_passcode)}
+                          title="复制锁屏密码"
+                        >
+                          {copiedField === 'lock' ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                          )}
+                        </Button>
+                      </div>
                     ) : (
                       <span className="text-muted-foreground">未填</span>
                     )}

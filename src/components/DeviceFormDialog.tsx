@@ -62,6 +62,7 @@ export function DeviceFormDialog({
 }: DeviceFormDialogProps) {
   const [deviceCode, setDeviceCode] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [lockPasscode, setLockPasscode] = useState('');
   const [rackName, setRackName] = useState('1号手机架');
   const [rowIndex, setRowIndex] = useState<string>('');
   const [colIndex, setColIndex] = useState<string>('');
@@ -79,6 +80,7 @@ export function DeviceFormDialog({
     if (editing) {
       setDeviceCode(editing.device_code);
       setPhoneNumber(editing.phone_number);
+      setLockPasscode(editing.lock_passcode ?? '');
       setRackName(editing.rack_name);
       setRowIndex(editing.row_index ? String(editing.row_index) : '');
       setColIndex(editing.col_index ? String(editing.col_index) : '');
@@ -88,6 +90,7 @@ export function DeviceFormDialog({
     } else if (prefillSlot) {
       setDeviceCode(`R${prefillSlot.row}-${String(prefillSlot.col).padStart(2, '0')}`);
       setPhoneNumber('');
+      setLockPasscode('');
       setRackName(prefillSlot.rackName);
       setRowIndex(String(prefillSlot.row));
       setColIndex(String(prefillSlot.col));
@@ -97,6 +100,7 @@ export function DeviceFormDialog({
     } else {
       setDeviceCode('');
       setPhoneNumber('');
+      setLockPasscode('');
       setRackName(racks[0]?.name || '1号手机架');
       setRowIndex('');
       setColIndex('');
@@ -123,6 +127,7 @@ export function DeviceFormDialog({
       const payload = {
         device_code: deviceCode.trim(),
         phone_number: phoneNumber.trim(),
+        lock_passcode: lockPasscode.trim(),
         rack_name: rackName.trim() || '1号手机架',
         shelf_slot: shelfSlot,
         row_index: rNum,
@@ -235,20 +240,14 @@ export function DeviceFormDialog({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label>连接的 Wi-Fi</Label>
-              <Select value={wifiId} onValueChange={setWifiId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="选择 Wi-Fi" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">暂未绑定 Wi-Fi</SelectItem>
-                  {wifiList.map((w) => (
-                    <SelectItem key={w.id} value={String(w.id)}>
-                      {w.ssid} ({w.band})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="lock_passcode">锁屏密码（可选）</Label>
+              <Input
+                id="lock_passcode"
+                placeholder="例如：123456"
+                value={lockPasscode}
+                onChange={(e) => setLockPasscode(e.target.value)}
+                className="font-mono"
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -260,6 +259,23 @@ export function DeviceFormDialog({
                 onChange={(e) => setModel(e.target.value)}
               />
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>连接的 Wi-Fi</Label>
+            <Select value={wifiId} onValueChange={setWifiId}>
+              <SelectTrigger>
+                <SelectValue placeholder="选择 Wi-Fi" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">暂未绑定 Wi-Fi</SelectItem>
+                {wifiList.map((w) => (
+                  <SelectItem key={w.id} value={String(w.id)}>
+                    {w.ssid} ({w.band})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1.5">

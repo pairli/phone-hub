@@ -38,6 +38,7 @@ export interface Device {
   id: number;
   device_code: string;
   phone_number: string;
+  lock_passcode: string;
   rack_name: string;
   shelf_slot: string;
   row_index: number | null;
@@ -72,6 +73,7 @@ export interface ImportPreviewRow {
   rowNumber: number;
   device_code: string;
   phone_number: string;
+  lock_passcode: string;
   rack_name: string;
   shelf_slot: string;
   wifi_ssid: string;

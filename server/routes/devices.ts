@@ -23,6 +23,7 @@ const SELECT_DEVICE_SQL = `
     d.id,
     d.device_code,
     d.phone_number,
+    d.lock_passcode,
     d.rack_name,
     d.shelf_slot,
     d.row_index,
@@ -158,6 +159,7 @@ deviceRoutes.get('/export', async (c) => {
     rows = raw.map((r) => ({
       device_code: String(r.device_code ?? ''),
       phone_number: String(r.phone_number ?? ''),
+      lock_passcode: String(r.lock_passcode ?? ''),
       rack_name: String(r.rack_name ?? ''),
       shelf_slot: String(r.shelf_slot ?? ''),
       wifi_ssid: String(r.wifi_ssid ?? ''),
@@ -238,14 +240,14 @@ deviceRoutes.post('/import', requireAdmin, async (c) => {
   const findDeviceByCode = db.prepare('SELECT id FROM devices WHERE device_code = ?');
   const insertDevice = db.prepare(`
     INSERT INTO devices (
-      device_code, phone_number, rack_name, shelf_slot, row_index, col_index,
+      device_code, phone_number, lock_passcode, rack_name, shelf_slot, row_index, col_index,
       wifi_id, model, status, notes
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const updateDevice = db.prepare(`
     UPDATE devices
-    SET phone_number = ?, rack_name = ?, shelf_slot = ?, row_index = ?, col_index = ?,
+    SET phone_number = ?, lock_passcode = ?, rack_name = ?, shelf_slot = ?, row_index = ?, col_index = ?,
         wifi_id = ?, model = ?, status = ?, notes = ?,
         updated_at = datetime('now', 'localtime')
     WHERE id = ?
@@ -286,6 +288,7 @@ deviceRoutes.post('/import', requireAdmin, async (c) => {
       if (existingDevice) {
         updateDevice.run(
           row.phone_number,
+          row.lock_passcode,
           rackName,
           slotLabel,
           row_index,
@@ -301,6 +304,7 @@ deviceRoutes.post('/import', requireAdmin, async (c) => {
         insertDevice.run(
           row.device_code,
           row.phone_number,
+          row.lock_passcode,
           rackName,
           slotLabel,
           row_index,
@@ -332,6 +336,7 @@ deviceRoutes.post('/', requireAdmin, async (c) => {
   const body = await c.req.json<{
     device_code?: string;
     phone_number?: string;
+    lock_passcode?: string;
     rack_name?: string;
     shelf_slot?: string;
     row_index?: number | null;
@@ -348,6 +353,7 @@ deviceRoutes.post('/', requireAdmin, async (c) => {
   }
 
   const phoneNumber = (body.phone_number ?? '').trim();
+  const lockPasscode = (body.lock_passcode ?? '').trim();
   const rackName = (body.rack_name ?? '').trim() || '1号手机架';
   const { rowIndex, colIndex, shelfSlot } = normalizeCoords(body);
   const wifiId =
@@ -384,15 +390,16 @@ deviceRoutes.post('/', requireAdmin, async (c) => {
       .prepare(
         `
         INSERT INTO devices (
-          device_code, phone_number, rack_name, shelf_slot, row_index, col_index,
+          device_code, phone_number, lock_passcode, rack_name, shelf_slot, row_index, col_index,
           wifi_id, model, status, notes
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `
       )
       .run(
         deviceCode,
         phoneNumber,
+        lockPasscode,
         rackName,
         shelfSlot,
         rowIndex,
@@ -426,6 +433,7 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
   const body = await c.req.json<{
     device_code?: string;
     phone_number?: string;
+    lock_passcode?: string;
     rack_name?: string;
     shelf_slot?: string;
     row_index?: number | null;
@@ -442,6 +450,7 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
   }
 
   const phoneNumber = (body.phone_number ?? '').trim();
+  const lockPasscode = (body.lock_passcode ?? '').trim();
   const rackName = (body.rack_name ?? '').trim() || '1号手机架';
   const { rowIndex, colIndex, shelfSlot } = normalizeCoords(body);
   const wifiId =
@@ -477,7 +486,7 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
       .prepare(
         `
         UPDATE devices
-        SET device_code = ?, phone_number = ?, rack_name = ?, shelf_slot = ?,
+        SET device_code = ?, phone_number = ?, lock_passcode = ?, rack_name = ?, shelf_slot = ?,
             row_index = ?, col_index = ?, wifi_id = ?, model = ?, status = ?, notes = ?,
             updated_at = datetime('now', 'localtime')
         WHERE id = ?
@@ -486,6 +495,7 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
       .run(
         deviceCode,
         phoneNumber,
+        lockPasscode,
         rackName,
         shelfSlot,
         rowIndex,
