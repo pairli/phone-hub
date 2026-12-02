@@ -39,6 +39,9 @@ export interface Device {
   device_code: string;
   phone_number: string;
   lock_passcode: string;
+  carrier: string;
+  plan_info: string;
+  renewal_date: string;
   rack_name: string;
   shelf_slot: string;
   row_index: number | null;
@@ -47,6 +50,7 @@ export interface Device {
   model: string;
   status: DeviceStatus;
   tonight_duty: number | boolean;
+  is_overdue: number | boolean;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -55,6 +59,7 @@ export interface Device {
   wifi_security_type: WifiSecurityType | null;
   wifi_band: WifiBand | null;
   wifi_location: string | null;
+  wifi_notes: string | null;
 }
 
 export interface DashboardStats {
@@ -64,6 +69,7 @@ export interface DashboardStats {
   maintenance_devices: number;
   tonight_duty_devices: number;
   tonight_duty_offline: number;
+  overdue_devices: number;
   total_racks: number;
   total_slots: number;
   total_wifi: number;

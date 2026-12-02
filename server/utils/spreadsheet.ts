@@ -4,6 +4,9 @@ export interface ExportDeviceRow {
   device_code: string;
   phone_number: string;
   lock_passcode: string;
+  carrier: string;
+  plan_info: string;
+  renewal_date: string;
   rack_name: string;
   shelf_slot: string;
   wifi_ssid: string;
@@ -12,6 +15,7 @@ export interface ExportDeviceRow {
   model: string;
   status: string;
   tonight_duty?: boolean;
+  is_overdue?: boolean;
   notes: string;
 }
 
@@ -20,6 +24,9 @@ export interface ParsedImportRow {
   device_code: string;
   phone_number: string;
   lock_passcode: string;
+  carrier: string;
+  plan_info: string;
+  renewal_date: string;
   rack_name: string;
   shelf_slot: string;
   wifi_ssid: string;
@@ -34,12 +41,16 @@ const HEADERS = [
   { key: 'device_code', label: '设备编号', width: 16 },
   { key: 'phone_number', label: '手机号', width: 18 },
   { key: 'lock_passcode', label: '锁屏密码', width: 14 },
+  { key: 'carrier', label: '运营商', width: 16 },
+  { key: 'plan_info', label: '套餐', width: 20 },
+  { key: 'renewal_date', label: '到期/续费日期', width: 16 },
   { key: 'rack_name', label: '机架分组', width: 16 },
   { key: 'shelf_slot', label: '架位', width: 14 },
   { key: 'wifi_ssid', label: 'Wi-Fi SSID', width: 22 },
   { key: 'wifi_password', label: 'Wi-Fi 密码', width: 20 },
   { key: 'model', label: '机型', width: 18 },
   { key: 'tonight_duty', label: '今晚接听', width: 12 },
+  { key: 'is_overdue', label: '是否欠费', width: 12 },
   { key: 'notes', label: '备注', width: 28 },
 ] as const;
 
@@ -76,12 +87,16 @@ export function buildCsv(rows: ExportDeviceRow[]): string {
       row.device_code,
       row.phone_number,
       row.lock_passcode,
+      row.carrier,
+      row.plan_info,
+      row.renewal_date,
       row.rack_name,
       row.shelf_slot,
       row.wifi_ssid,
       row.wifi_password,
       row.model,
       row.tonight_duty ? '是' : '否',
+      row.is_overdue ? '是' : '否',
       row.notes,
     ]
       .map(escapeCsvCell)
@@ -121,19 +136,24 @@ export async function buildXlsx(rows: ExportDeviceRow[]): Promise<Buffer> {
       device_code: row.device_code,
       phone_number: row.phone_number,
       lock_passcode: row.lock_passcode,
+      carrier: row.carrier,
+      plan_info: row.plan_info,
+      renewal_date: row.renewal_date,
       rack_name: row.rack_name,
       shelf_slot: row.shelf_slot,
       wifi_ssid: row.wifi_ssid,
       wifi_password: row.wifi_password,
       model: row.model,
       tonight_duty: row.tonight_duty ? '是' : '否',
+      is_overdue: row.is_overdue ? '是' : '否',
       notes: row.notes,
     });
   }
 
-  // Format phone numbers, lock passcodes & device codes as text so Excel won't strip leading zeros
+  // Format phone numbers, lock passcodes, dates & device codes as text so Excel won't strip leading zeros
   sheet.getColumn('phone_number').numFmt = '@';
   sheet.getColumn('lock_passcode').numFmt = '@';
+  sheet.getColumn('renewal_date').numFmt = '@';
   sheet.getColumn('device_code').numFmt = '@';
   sheet.getColumn('wifi_password').numFmt = '@';
 
@@ -147,6 +167,9 @@ export function buildTemplateRows(): ExportDeviceRow[] {
       device_code: 'A1-01',
       phone_number: '13800138001',
       lock_passcode: '123456',
+      carrier: 'Ultra Mobile',
+      plan_info: '$3/月 PayGo',
+      renewal_date: '2026-12-31',
       rack_name: '1号手机架',
       shelf_slot: '1层-01',
       wifi_ssid: 'Rack-AP-01-5G',
@@ -223,6 +246,21 @@ const HEADER_ALIASES: Record<string, keyof Omit<ParsedImportRow, 'rowNumber' | '
   开机密码: 'lock_passcode',
   lock_passcode: 'lock_passcode',
   passcode: 'lock_passcode',
+  运营商: 'carrier',
+  卡片运营商: 'carrier',
+  sim运营商: 'carrier',
+  carrier: 'carrier',
+  套餐: 'plan_info',
+  资费: 'plan_info',
+  套餐信息: 'plan_info',
+  plan: 'plan_info',
+  plan_info: 'plan_info',
+  '到期/续费日期': 'renewal_date',
+  到期日期: 'renewal_date',
+  续费日期: 'renewal_date',
+  到期日: 'renewal_date',
+  续费日: 'renewal_date',
+  renewal_date: 'renewal_date',
   机架分组: 'rack_name',
   机架: 'rack_name',
   分组: 'rack_name',
@@ -281,6 +319,9 @@ function mapMatrixToRows(matrix: string[][]): ParsedImportRow[] {
       device_code: '',
       phone_number: '',
       lock_passcode: '',
+      carrier: '',
+      plan_info: '',
+      renewal_date: '',
       rack_name: '默认机架',
       shelf_slot: '',
       wifi_ssid: '',

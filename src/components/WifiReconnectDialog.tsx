@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeftRight,
+  CalendarClock,
   Check,
   Copy,
   Eye,
   EyeOff,
+  Info,
   MapPin,
   Pencil,
   PhoneCall,
@@ -61,6 +64,7 @@ export interface WifiReconnectTarget {
   securityType: WifiSecurityType;
   band?: string | null;
   location?: string | null;
+  notes?: string | null;
   device?: Device;
   initialTab?: DeviceModalTab;
 }
@@ -72,6 +76,7 @@ interface WifiReconnectDialogProps {
   isAdmin: boolean;
   onClose: () => void;
   onToggleDuty?: (deviceId: number, tonightDuty: boolean) => Promise<Device | null>;
+  onToggleOverdue?: (deviceId: number, isOverdue: boolean) => Promise<Device | null>;
   onUpdateNotes?: (deviceId: number, notes: string) => Promise<Device | null>;
   onChangeWifi?: (deviceId: number, wifiId: number | null) => Promise<Device | null>;
   onMoveDevice?: (
@@ -91,6 +96,7 @@ export function WifiReconnectDialog({
   isAdmin,
   onClose,
   onToggleDuty,
+  onToggleOverdue,
   onUpdateNotes,
   onChangeWifi,
   onMoveDevice,
@@ -105,6 +111,7 @@ export function WifiReconnectDialog({
     'phone' | 'lock' | 'ssid' | 'password' | null
   >(null);
   const [updatingDuty, setUpdatingDuty] = useState(false);
+  const [updatingOverdue, setUpdatingOverdue] = useState(false);
   const [notesDraft, setNotesDraft] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
   const [updatingWifi, setUpdatingWifi] = useState(false);
@@ -184,6 +191,16 @@ export function WifiReconnectDialog({
       await onToggleDuty(device.id, !Boolean(device.tonight_duty));
     } finally {
       setUpdatingDuty(false);
+    }
+  }
+
+  async function handleOverdueToggle() {
+    if (!device || !onToggleOverdue) return;
+    setUpdatingOverdue(true);
+    try {
+      await onToggleOverdue(device.id, !Boolean(device.is_overdue));
+    } finally {
+      setUpdatingOverdue(false);
     }
   }
 
@@ -339,6 +356,16 @@ export function WifiReconnectDialog({
               <span>路由器位置：{target.location}</span>
             </div>
           )}
+
+          {target.notes && (
+            <div className="flex items-start gap-2 rounded-lg border border-blue-200/80 bg-blue-50/50 px-3 py-2 text-xs text-zinc-700">
+              <Info className="h-3.5 w-3.5 text-blue-600 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <span className="font-medium text-blue-900">Wi-Fi 备注：</span>
+                <span className="whitespace-pre-wrap break-words">{target.notes}</span>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -366,6 +393,12 @@ export function WifiReconnectDialog({
                   <Badge variant="duty" className="gap-1">
                     <PhoneCall className="h-3 w-3" />
                     今晚接听
+                  </Badge>
+                )}
+                {Boolean(device.is_overdue) && (
+                  <Badge variant="danger" className="gap-1">
+                    <AlertCircle className="h-3 w-3" />
+                    欠费
                   </Badge>
                 )}
               </>
@@ -476,6 +509,28 @@ export function WifiReconnectDialog({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <span className="text-muted-foreground">运营商</span>
+                    <span className="font-medium">{device.carrier || '未填'}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <span className="text-muted-foreground">套餐</span>
+                    <span className="font-medium">{device.plan_info || '未填'}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <span className="text-muted-foreground">到期 / 续费日期</span>
+                    {device.renewal_date ? (
+                      <span className="inline-flex items-center gap-1 font-mono font-medium">
+                        <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" />
+                        {device.renewal_date}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">未填</span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5">
                     <span className="text-muted-foreground">机架位置</span>
                     <span className="font-mono font-medium">
                       {device.rack_name}
@@ -501,22 +556,42 @@ export function WifiReconnectDialog({
                   </div>
                 </div>
 
-                {/* Tonight duty toggle */}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={device.tonight_duty ? 'default' : 'outline'}
-                  disabled={updatingDuty}
-                  onClick={handleDutyToggle}
-                  className={`w-full h-9 text-xs justify-center ${
-                    device.tonight_duty
-                      ? 'bg-violet-600 hover:bg-violet-700 text-white'
-                      : 'border-violet-200 text-violet-700 hover:bg-violet-50'
-                  }`}
-                >
-                  <PhoneCall className="h-4 w-4" />
-                  {device.tonight_duty ? '已设为今晚接听 · 点击取消' : '设为今晚接听'}
-                </Button>
+                {/* Tonight duty & Admin-only overdue toggles */}
+                <div className={isAdmin ? 'grid grid-cols-2 gap-2' : undefined}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={device.tonight_duty ? 'default' : 'outline'}
+                    disabled={updatingDuty}
+                    onClick={handleDutyToggle}
+                    className={`w-full h-9 text-xs justify-center ${
+                      device.tonight_duty
+                        ? 'bg-violet-600 hover:bg-violet-700 text-white'
+                        : 'border-violet-200 text-violet-700 hover:bg-violet-50'
+                    }`}
+                  >
+                    <PhoneCall className="h-4 w-4" />
+                    {device.tonight_duty ? '取消今晚接听' : '设为今晚接听'}
+                  </Button>
+
+                  {isAdmin && onToggleOverdue && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={device.is_overdue ? 'destructive' : 'outline'}
+                      disabled={updatingOverdue}
+                      onClick={handleOverdueToggle}
+                      className={`w-full h-9 text-xs justify-center ${
+                        device.is_overdue
+                          ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                          : 'border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700'
+                      }`}
+                    >
+                      <AlertCircle className="h-4 w-4" />
+                      {device.is_overdue ? '取消欠费标记' : '标记欠费'}
+                    </Button>
+                  )}
+                </div>
 
                 {/* Quick move / swap slot */}
                 {onMoveDevice && (

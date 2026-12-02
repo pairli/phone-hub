@@ -24,6 +24,9 @@ const SELECT_DEVICE_SQL = `
     d.device_code,
     d.phone_number,
     d.lock_passcode,
+    d.carrier,
+    d.plan_info,
+    d.renewal_date,
     d.rack_name,
     d.shelf_slot,
     d.row_index,
@@ -32,6 +35,7 @@ const SELECT_DEVICE_SQL = `
     d.model,
     d.status,
     d.tonight_duty,
+    d.is_overdue,
     d.notes,
     d.created_at,
     d.updated_at,
@@ -39,7 +43,8 @@ const SELECT_DEVICE_SQL = `
     w.password AS wifi_password,
     w.security_type AS wifi_security_type,
     w.band AS wifi_band,
-    w.location AS wifi_location
+    w.location AS wifi_location,
+    w.notes AS wifi_notes
   FROM devices d
   LEFT JOIN wifi_networks w ON d.wifi_id = w.id
 `;
@@ -76,6 +81,7 @@ deviceRoutes.get('/', (c) => {
   const wifiId = (c.req.query('wifi_id') ?? '').trim();
   const status = (c.req.query('status') ?? '').trim();
   const duty = (c.req.query('duty') ?? '').trim();
+  const overdue = (c.req.query('overdue') ?? '').trim();
 
   const clauses: string[] = [];
   const params: (string | number)[] = [];
@@ -84,6 +90,9 @@ deviceRoutes.get('/', (c) => {
     clauses.push(`(
       LOWER(d.device_code) LIKE ? OR
       LOWER(d.phone_number) LIKE ? OR
+      LOWER(d.carrier) LIKE ? OR
+      LOWER(d.plan_info) LIKE ? OR
+      LOWER(d.renewal_date) LIKE ? OR
       LOWER(d.rack_name) LIKE ? OR
       LOWER(d.shelf_slot) LIKE ? OR
       LOWER(d.model) LIKE ? OR
@@ -91,7 +100,7 @@ deviceRoutes.get('/', (c) => {
       LOWER(COALESCE(w.ssid, '')) LIKE ?
     )`);
     const like = `%${q}%`;
-    params.push(like, like, like, like, like, like, like);
+    params.push(like, like, like, like, like, like, like, like, like, like);
   }
 
   if (rack && rack !== 'all') {
@@ -115,6 +124,10 @@ deviceRoutes.get('/', (c) => {
 
   if (duty === '1' || duty === 'true') {
     clauses.push('d.tonight_duty = 1');
+  }
+
+  if (overdue === '1' || overdue === 'true') {
+    clauses.push('d.is_overdue = 1');
   }
 
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -160,6 +173,9 @@ deviceRoutes.get('/export', async (c) => {
       device_code: String(r.device_code ?? ''),
       phone_number: String(r.phone_number ?? ''),
       lock_passcode: String(r.lock_passcode ?? ''),
+      carrier: String(r.carrier ?? ''),
+      plan_info: String(r.plan_info ?? ''),
+      renewal_date: String(r.renewal_date ?? ''),
       rack_name: String(r.rack_name ?? ''),
       shelf_slot: String(r.shelf_slot ?? ''),
       wifi_ssid: String(r.wifi_ssid ?? ''),
@@ -168,6 +184,7 @@ deviceRoutes.get('/export', async (c) => {
       model: String(r.model ?? ''),
       status: String(r.status ?? 'online'),
       tonight_duty: Boolean(r.tonight_duty),
+      is_overdue: Boolean(r.is_overdue),
       notes: String(r.notes ?? ''),
     }));
   }
@@ -240,14 +257,15 @@ deviceRoutes.post('/import', requireAdmin, async (c) => {
   const findDeviceByCode = db.prepare('SELECT id FROM devices WHERE device_code = ?');
   const insertDevice = db.prepare(`
     INSERT INTO devices (
-      device_code, phone_number, lock_passcode, rack_name, shelf_slot, row_index, col_index,
-      wifi_id, model, status, notes
+      device_code, phone_number, lock_passcode, carrier, plan_info, renewal_date,
+      rack_name, shelf_slot, row_index, col_index, wifi_id, model, status, notes
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const updateDevice = db.prepare(`
     UPDATE devices
-    SET phone_number = ?, lock_passcode = ?, rack_name = ?, shelf_slot = ?, row_index = ?, col_index = ?,
+    SET phone_number = ?, lock_passcode = ?, carrier = ?, plan_info = ?, renewal_date = ?,
+        rack_name = ?, shelf_slot = ?, row_index = ?, col_index = ?,
         wifi_id = ?, model = ?, status = ?, notes = ?,
         updated_at = datetime('now', 'localtime')
     WHERE id = ?
@@ -289,6 +307,9 @@ deviceRoutes.post('/import', requireAdmin, async (c) => {
         updateDevice.run(
           row.phone_number,
           row.lock_passcode,
+          row.carrier,
+          row.plan_info,
+          row.renewal_date,
           rackName,
           slotLabel,
           row_index,
@@ -305,6 +326,9 @@ deviceRoutes.post('/import', requireAdmin, async (c) => {
           row.device_code,
           row.phone_number,
           row.lock_passcode,
+          row.carrier,
+          row.plan_info,
+          row.renewal_date,
           rackName,
           slotLabel,
           row_index,
@@ -337,6 +361,9 @@ deviceRoutes.post('/', requireAdmin, async (c) => {
     device_code?: string;
     phone_number?: string;
     lock_passcode?: string;
+    carrier?: string;
+    plan_info?: string;
+    renewal_date?: string;
     rack_name?: string;
     shelf_slot?: string;
     row_index?: number | null;
@@ -354,6 +381,9 @@ deviceRoutes.post('/', requireAdmin, async (c) => {
 
   const phoneNumber = (body.phone_number ?? '').trim();
   const lockPasscode = (body.lock_passcode ?? '').trim();
+  const carrier = (body.carrier ?? '').trim();
+  const planInfo = (body.plan_info ?? '').trim();
+  const renewalDate = (body.renewal_date ?? '').trim();
   const rackName = (body.rack_name ?? '').trim() || '1号手机架';
   const { rowIndex, colIndex, shelfSlot } = normalizeCoords(body);
   const wifiId =
@@ -390,16 +420,19 @@ deviceRoutes.post('/', requireAdmin, async (c) => {
       .prepare(
         `
         INSERT INTO devices (
-          device_code, phone_number, lock_passcode, rack_name, shelf_slot, row_index, col_index,
-          wifi_id, model, status, notes
+          device_code, phone_number, lock_passcode, carrier, plan_info, renewal_date,
+          rack_name, shelf_slot, row_index, col_index, wifi_id, model, status, notes
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `
       )
       .run(
         deviceCode,
         phoneNumber,
         lockPasscode,
+        carrier,
+        planInfo,
+        renewalDate,
         rackName,
         shelfSlot,
         rowIndex,
@@ -434,6 +467,9 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
     device_code?: string;
     phone_number?: string;
     lock_passcode?: string;
+    carrier?: string;
+    plan_info?: string;
+    renewal_date?: string;
     rack_name?: string;
     shelf_slot?: string;
     row_index?: number | null;
@@ -451,6 +487,9 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
 
   const phoneNumber = (body.phone_number ?? '').trim();
   const lockPasscode = (body.lock_passcode ?? '').trim();
+  const carrier = (body.carrier ?? '').trim();
+  const planInfo = (body.plan_info ?? '').trim();
+  const renewalDate = (body.renewal_date ?? '').trim();
   const rackName = (body.rack_name ?? '').trim() || '1号手机架';
   const { rowIndex, colIndex, shelfSlot } = normalizeCoords(body);
   const wifiId =
@@ -486,8 +525,8 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
       .prepare(
         `
         UPDATE devices
-        SET device_code = ?, phone_number = ?, lock_passcode = ?, rack_name = ?, shelf_slot = ?,
-            row_index = ?, col_index = ?, wifi_id = ?, model = ?, status = ?, notes = ?,
+        SET device_code = ?, phone_number = ?, lock_passcode = ?, carrier = ?, plan_info = ?, renewal_date = ?,
+            rack_name = ?, shelf_slot = ?, row_index = ?, col_index = ?, wifi_id = ?, model = ?, status = ?, notes = ?,
             updated_at = datetime('now', 'localtime')
         WHERE id = ?
       `
@@ -496,6 +535,9 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
         deviceCode,
         phoneNumber,
         lockPasscode,
+        carrier,
+        planInfo,
+        renewalDate,
         rackName,
         shelfSlot,
         rowIndex,
@@ -573,6 +615,28 @@ deviceRoutes.patch('/:id/duty', async (c) => {
       `UPDATE devices SET tonight_duty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
     )
     .run(dutyVal, id);
+
+  if (result.changes === 0) {
+    return c.json({ error: '未找到该设备' }, 404);
+  }
+
+  const updated = db.prepare(`${SELECT_DEVICE_SQL} WHERE d.id = ?`).get(id);
+  return c.json({ item: updated });
+});
+
+deviceRoutes.patch('/:id/overdue', requireAdmin, async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id)) return c.json({ error: '无效的设备 ID' }, 400);
+
+  const body = await c.req.json<{ is_overdue?: boolean | number }>();
+  const overdueVal = body.is_overdue ? 1 : 0;
+
+  const db = getDb();
+  const result = db
+    .prepare(
+      `UPDATE devices SET is_overdue = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
+    )
+    .run(overdueVal, id);
 
   if (result.changes === 0) {
     return c.json({ error: '未找到该设备' }, 404);

@@ -43,6 +43,9 @@ export function getDb(): DatabaseSync {
       device_code TEXT NOT NULL UNIQUE,
       phone_number TEXT NOT NULL DEFAULT '',
       lock_passcode TEXT NOT NULL DEFAULT '',
+      carrier TEXT NOT NULL DEFAULT '',
+      plan_info TEXT NOT NULL DEFAULT '',
+      renewal_date TEXT NOT NULL DEFAULT '',
       rack_name TEXT NOT NULL DEFAULT '1号手机架',
       shelf_slot TEXT NOT NULL DEFAULT '',
       row_index INTEGER,
@@ -51,6 +54,7 @@ export function getDb(): DatabaseSync {
       model TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'online' CHECK (status IN ('online', 'offline', 'maintenance')),
       tonight_duty INTEGER NOT NULL DEFAULT 0,
+      is_overdue INTEGER NOT NULL DEFAULT 0,
       notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
@@ -76,6 +80,18 @@ export function getDb(): DatabaseSync {
   }
   if (!colNames.has('lock_passcode')) {
     db.exec("ALTER TABLE devices ADD COLUMN lock_passcode TEXT NOT NULL DEFAULT ''");
+  }
+  if (!colNames.has('carrier')) {
+    db.exec("ALTER TABLE devices ADD COLUMN carrier TEXT NOT NULL DEFAULT ''");
+  }
+  if (!colNames.has('plan_info')) {
+    db.exec("ALTER TABLE devices ADD COLUMN plan_info TEXT NOT NULL DEFAULT ''");
+  }
+  if (!colNames.has('renewal_date')) {
+    db.exec("ALTER TABLE devices ADD COLUMN renewal_date TEXT NOT NULL DEFAULT ''");
+  }
+  if (!colNames.has('is_overdue')) {
+    db.exec('ALTER TABLE devices ADD COLUMN is_overdue INTEGER NOT NULL DEFAULT 0');
   }
 
   // Ensure at least one default rack exists if racks table is empty

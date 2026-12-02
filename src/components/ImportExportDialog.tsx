@@ -208,7 +208,7 @@ export function ImportExportDialog({
                   {selectedFile ? selectedFile.name : '点击选择 .xlsx 或 .csv 文件'}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  支持列：设备编号、手机号、锁屏密码、机架分组、架位、Wi-Fi SSID、Wi-Fi 密码、机型、备注
+                  支持列：设备编号、手机号、锁屏密码、运营商、套餐、到期/续费日期、机架分组、架位、Wi-Fi SSID、Wi-Fi 密码、机型、备注
                 </p>
                 <input
                   ref={fileInputRef}

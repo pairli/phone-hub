@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Copy,
   FileSpreadsheet,
   LayoutGrid,
@@ -68,13 +69,17 @@ interface DevicesViewProps {
   rackFilter: string;
   wifiFilter: string;
   dutyOnly: boolean;
+  overdueOnly: boolean;
   tonightDutyCount: number;
+  overdueCount: number;
   onSearchChange: (val: string) => void;
   onRackFilterChange: (val: string) => void;
   onWifiFilterChange: (val: string) => void;
   onDutyOnlyChange: (val: boolean) => void;
+  onOverdueOnlyChange: (val: boolean) => void;
   onClearAllDuty: () => Promise<void>;
   onToggleDuty: (deviceId: number, tonightDuty: boolean) => Promise<void>;
+  onToggleOverdue: (deviceId: number, isOverdue: boolean) => Promise<void>;
   onAddDevice: () => void;
   onAddAtSlot: (rackName: string, row: number, col: number) => void;
   onMoveDevice: (
@@ -101,13 +106,17 @@ export function DevicesView({
   rackFilter,
   wifiFilter,
   dutyOnly,
+  overdueOnly,
   tonightDutyCount,
+  overdueCount,
   onSearchChange,
   onRackFilterChange,
   onWifiFilterChange,
   onDutyOnlyChange,
+  onOverdueOnlyChange,
   onClearAllDuty,
   onToggleDuty,
+  onToggleOverdue,
   onAddDevice,
   onAddAtSlot,
   onMoveDevice,
@@ -141,13 +150,18 @@ export function DevicesView({
       securityType: device.wifi_security_type ?? 'WPA',
       band: device.wifi_band,
       location: device.wifi_location,
+      notes: device.wifi_notes,
       device,
       initialTab,
     });
   }
 
   const hasFilters =
-    Boolean(search) || rackFilter !== 'all' || wifiFilter !== 'all' || dutyOnly;
+    Boolean(search) ||
+    rackFilter !== 'all' ||
+    wifiFilter !== 'all' ||
+    dutyOnly ||
+    overdueOnly;
 
   return (
     <div className="space-y-4">
@@ -159,7 +173,7 @@ export function DevicesView({
               <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-xs">
                 <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="搜索编号 / 手机号 / Wi-Fi / 备注..."
+                  placeholder="搜索编号 / 手机号 / 运营商 / Wi-Fi / 备注..."
                   value={search}
                   onChange={(e) => onSearchChange(e.target.value)}
                   className="pl-8"
@@ -213,6 +227,21 @@ export function DevicesView({
                   今晚接听 ({tonightDutyCount})
                 </Button>
 
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={overdueOnly ? 'destructive' : 'outline'}
+                  onClick={() => onOverdueOnlyChange(!overdueOnly)}
+                  className={
+                    overdueOnly
+                      ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                      : 'border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700'
+                  }
+                >
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  欠费 ({overdueCount})
+                </Button>
+
                 {tonightDutyCount > 0 && (
                   <Button
                     type="button"
@@ -220,7 +249,7 @@ export function DevicesView({
                     variant="ghost"
                     className="text-xs text-muted-foreground hover:text-violet-700"
                     onClick={() => setConfirmClearDuty(true)}
-                    title="清空所有设备的「今晚接听」标记，方便新一天重新挑选"
+                    title="清空所有设备的「今晚接听」标记"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     清空今晚标记
@@ -236,6 +265,7 @@ export function DevicesView({
                       onRackFilterChange('all');
                       onWifiFilterChange('all');
                       onDutyOnlyChange(false);
+                      onOverdueOnlyChange(false);
                     }}
                   >
                     重置筛选
@@ -289,7 +319,9 @@ export function DevicesView({
           racks={racks}
           allDevices={allDevices}
           matchedDeviceIds={matchedDeviceIds}
-          hasActiveFilters={Boolean(search) || wifiFilter !== 'all' || dutyOnly}
+          hasActiveFilters={
+            Boolean(search) || wifiFilter !== 'all' || dutyOnly || overdueOnly
+          }
           rackFilter={rackFilter}
           isAdmin={isAdmin}
           onSelectDevice={triggerReconnect}
@@ -320,15 +352,17 @@ export function DevicesView({
               <Card
                 key={device.id}
                 className={
-                  device.tonight_duty
-                    ? 'border-violet-400 bg-violet-50/25'
-                    : undefined
+                  device.is_overdue
+                    ? 'border-rose-400 bg-rose-50/25'
+                    : device.tonight_duty
+                      ? 'border-violet-400 bg-violet-50/25'
+                      : undefined
                 }
               >
                 <CardContent className="p-3.5 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono font-bold text-sm">
                           {device.device_code}
                         </span>
@@ -336,6 +370,12 @@ export function DevicesView({
                           {device.rack_name}
                           {device.shelf_slot ? ` · ${device.shelf_slot}` : ''}
                         </Badge>
+                        {Boolean(device.is_overdue) && (
+                          <Badge variant="danger" className="gap-1 text-[11px]">
+                            <AlertCircle className="h-3 w-3" />
+                            欠费
+                          </Badge>
+                        )}
                       </div>
                       {device.phone_number && (
                         <button
@@ -369,6 +409,20 @@ export function DevicesView({
                       )}
                     </button>
                   </div>
+
+                  {(device.carrier || device.plan_info || device.renewal_date) && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                      {device.carrier && (
+                        <Badge variant="outline" className="font-normal">
+                          {device.carrier}
+                        </Badge>
+                      )}
+                      {device.plan_info && <span>{device.plan_info}</span>}
+                      {device.renewal_date && (
+                        <span className="font-mono">到期 {device.renewal_date}</span>
+                      )}
+                    </div>
+                  )}
 
                   {(device.model || device.notes) && (
                     <p className="text-xs text-muted-foreground truncate">
@@ -426,15 +480,19 @@ export function DevicesView({
                 <TableHead>设备编号</TableHead>
                 <TableHead>机架 / 坐标</TableHead>
                 <TableHead>手机号</TableHead>
+                <TableHead>运营商 / 套餐</TableHead>
                 <TableHead>连接 Wi-Fi</TableHead>
-                <TableHead>今晚接听</TableHead>
+                <TableHead>标记</TableHead>
                 <TableHead>机型 / 备注</TableHead>
                 {isAdmin && <TableHead className="text-right">操作</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {devices.map((device) => (
-                <TableRow key={device.id}>
+                <TableRow
+                  key={device.id}
+                  className={device.is_overdue ? 'bg-rose-50/35' : undefined}
+                >
                   <TableCell>
                     <span className="font-mono font-semibold text-sm">
                       {device.device_code}
@@ -466,6 +524,30 @@ export function DevicesView({
                     )}
                   </TableCell>
                   <TableCell>
+                    {device.carrier || device.plan_info || device.renewal_date ? (
+                      <div className="max-w-[180px] space-y-0.5">
+                        {device.carrier && (
+                          <div className="text-xs font-medium truncate">{device.carrier}</div>
+                        )}
+                        {device.plan_info && (
+                          <div
+                            className="text-xs text-muted-foreground truncate"
+                            title={device.plan_info}
+                          >
+                            {device.plan_info}
+                          </div>
+                        )}
+                        {device.renewal_date && (
+                          <div className="font-mono text-[11px] text-muted-foreground">
+                            到期 {device.renewal_date}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
                     {device.wifi_ssid ? (
                       <div className="flex items-center gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -492,33 +574,68 @@ export function DevicesView({
                     )}
                   </TableCell>
                   <TableCell>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void onToggleDuty(device.id, !Boolean(device.tonight_duty))
-                      }
-                      className="cursor-pointer"
-                      title={
-                        device.tonight_duty
-                          ? '点击取消「今晚接听」'
-                          : '点击标记为「今晚接听」'
-                      }
-                    >
-                      {device.tonight_duty ? (
-                        <Badge variant="duty" className="gap-1">
-                          <PhoneCall className="h-3 w-3" />
-                          今晚接听
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant="outline"
-                          className="gap-1 text-muted-foreground hover:border-violet-300 hover:text-violet-700"
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void onToggleDuty(device.id, !Boolean(device.tonight_duty))
+                        }
+                        className="cursor-pointer"
+                        title={
+                          device.tonight_duty
+                            ? '点击取消「今晚接听」'
+                            : '点击标记为「今晚接听」'
+                        }
+                      >
+                        {device.tonight_duty ? (
+                          <Badge variant="duty" className="gap-1">
+                            <PhoneCall className="h-3 w-3" />
+                            今晚接听
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="gap-1 text-muted-foreground hover:border-violet-300 hover:text-violet-700"
+                          >
+                            <PhoneCall className="h-3 w-3" />
+                            设为接听
+                          </Badge>
+                        )}
+                      </button>
+
+                      {isAdmin ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void onToggleOverdue(device.id, !Boolean(device.is_overdue))
+                          }
+                          className="cursor-pointer"
+                          title={device.is_overdue ? '点击取消欠费标记' : '点击标记欠费'}
                         >
-                          <PhoneCall className="h-3 w-3" />
-                          设为接听
-                        </Badge>
+                          {device.is_overdue ? (
+                            <Badge variant="danger" className="gap-1">
+                              <AlertCircle className="h-3 w-3" />
+                              欠费
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 text-muted-foreground hover:border-rose-300 hover:text-rose-600"
+                            >
+                              <AlertCircle className="h-3 w-3" />
+                              标欠费
+                            </Badge>
+                          )}
+                        </button>
+                      ) : (
+                        Boolean(device.is_overdue) && (
+                          <Badge variant="danger" className="gap-1">
+                            <AlertCircle className="h-3 w-3" />
+                            欠费
+                          </Badge>
+                        )
                       )}
-                    </button>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <div className="max-w-[200px]">

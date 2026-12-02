@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Database,
   LogOut,
@@ -54,6 +54,7 @@ export function App() {
   const [rackFilter, setRackFilter] = useState('all');
   const [wifiFilter, setWifiFilter] = useState('all');
   const [dutyOnly, setDutyOnly] = useState(false);
+  const [overdueOnly, setOverdueOnly] = useState(false);
 
   // Dialog states
   const [deviceDialogOpen, setDeviceDialogOpen] = useState(false);
@@ -70,6 +71,26 @@ export function App() {
   const [importExportTab, setImportExportTab] = useState<ImportExportTab>('spreadsheet');
 
   const isAdmin = auth.role === 'admin';
+
+  const existingCarriers = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of allDevices) {
+      if (d.carrier && d.carrier.trim()) set.add(d.carrier.trim());
+    }
+    return Array.from(set).sort();
+  }, [allDevices]);
+
+  function toReconnectTarget(item: Device): WifiReconnectTarget {
+    return {
+      ssid: item.wifi_ssid,
+      password: item.wifi_password ?? '',
+      securityType: item.wifi_security_type ?? 'WPA',
+      band: item.wifi_band,
+      location: item.wifi_location,
+      notes: item.wifi_notes,
+      device: item,
+    };
+  }
 
   useEffect(() => {
     api.auth
@@ -94,6 +115,7 @@ export function App() {
             rack: rackFilter,
             wifi_id: wifiFilter,
             duty: dutyOnly,
+            overdue: overdueOnly,
           }),
         ]);
       setStats(statsRes);
@@ -106,7 +128,7 @@ export function App() {
     } finally {
       setLoadingData(false);
     }
-  }, [auth.authenticated, search, rackFilter, wifiFilter, dutyOnly]);
+  }, [auth.authenticated, search, rackFilter, wifiFilter, dutyOnly, overdueOnly]);
 
   useEffect(() => {
     if (!auth.authenticated) return;
@@ -133,27 +155,43 @@ export function App() {
   async function handleToggleDuty(deviceId: number, tonightDuty: boolean) {
     try {
       const res = await api.devices.updateDuty(deviceId, tonightDuty);
-      toast.success(
-        tonightDuty
-          ? `已将 ${res.item.device_code} 标记为「今晚接听」`
-          : `已取消 ${res.item.device_code} 的「今晚接听」标记`
-      );
+      if (tonightDuty && res.item.is_overdue) {
+        toast.warning(
+          `已设为「今晚接听」，但注意 ${res.item.device_code} 当前已标记欠费！`
+        );
+      } else {
+        toast.success(
+          tonightDuty
+            ? `已将 ${res.item.device_code} 标记为「今晚接听」`
+            : `已取消 ${res.item.device_code} 的「今晚接听」标记`
+        );
+      }
       setReconnectTarget((prev) =>
-        prev?.device?.id === deviceId
-          ? {
-              ssid: res.item.wifi_ssid,
-              password: res.item.wifi_password ?? '',
-              securityType: res.item.wifi_security_type ?? 'WPA',
-              band: res.item.wifi_band,
-              location: res.item.wifi_location,
-              device: res.item,
-            }
-          : prev
+        prev?.device?.id === deviceId ? toReconnectTarget(res.item) : prev
       );
       await loadAll();
       return res.item;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '标记失败');
+      return null;
+    }
+  }
+
+  async function handleToggleOverdue(deviceId: number, isOverdue: boolean) {
+    try {
+      const res = await api.devices.updateOverdue(deviceId, isOverdue);
+      toast.success(
+        isOverdue
+          ? `已将 ${res.item.device_code} 标记为「欠费」`
+          : `已取消 ${res.item.device_code} 的欠费标记`
+      );
+      setReconnectTarget((prev) =>
+        prev?.device?.id === deviceId ? toReconnectTarget(res.item) : prev
+      );
+      await loadAll();
+      return res.item;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '更新欠费状态失败');
       return null;
     }
   }
@@ -174,16 +212,7 @@ export function App() {
       const res = await api.devices.updateNotes(deviceId, notes);
       toast.success('设备备注已保存');
       setReconnectTarget((prev) =>
-        prev?.device?.id === deviceId
-          ? {
-              ssid: res.item.wifi_ssid,
-              password: res.item.wifi_password ?? '',
-              securityType: res.item.wifi_security_type ?? 'WPA',
-              band: res.item.wifi_band,
-              location: res.item.wifi_location,
-              device: res.item,
-            }
-          : prev
+        prev?.device?.id === deviceId ? toReconnectTarget(res.item) : prev
       );
       await loadAll();
       return res.item;
@@ -202,16 +231,7 @@ export function App() {
           : '已取消该设备的 Wi-Fi 绑定'
       );
       setReconnectTarget((prev) =>
-        prev?.device?.id === deviceId
-          ? {
-              ssid: res.item.wifi_ssid,
-              password: res.item.wifi_password ?? '',
-              securityType: res.item.wifi_security_type ?? 'WPA',
-              band: res.item.wifi_band,
-              location: res.item.wifi_location,
-              device: res.item,
-            }
-          : prev
+        prev?.device?.id === deviceId ? toReconnectTarget(res.item) : prev
       );
       await loadAll();
       return res.item;
@@ -448,14 +468,20 @@ export function App() {
               rackFilter={rackFilter}
               wifiFilter={wifiFilter}
               dutyOnly={dutyOnly}
+              overdueOnly={overdueOnly}
               tonightDutyCount={stats?.tonight_duty_devices ?? 0}
+              overdueCount={stats?.overdue_devices ?? 0}
               onSearchChange={setSearch}
               onRackFilterChange={setRackFilter}
               onWifiFilterChange={setWifiFilter}
               onDutyOnlyChange={setDutyOnly}
+              onOverdueOnlyChange={setOverdueOnly}
               onClearAllDuty={handleClearAllDuty}
               onToggleDuty={async (id, duty) => {
                 await handleToggleDuty(id, duty);
+              }}
+              onToggleOverdue={async (id, overdue) => {
+                await handleToggleOverdue(id, overdue);
               }}
               onAddDevice={() => {
                 setEditingDevice(null);
@@ -522,6 +548,7 @@ export function App() {
         prefillSlot={prefillSlot}
         wifiList={wifiList}
         racks={racks}
+        existingCarriers={existingCarriers}
         onClose={() => setDeviceDialogOpen(false)}
         onSaved={loadAll}
         onDelete={handleDeleteDevice}
@@ -548,6 +575,7 @@ export function App() {
         isAdmin={isAdmin}
         onClose={() => setReconnectTarget(null)}
         onToggleDuty={handleToggleDuty}
+        onToggleOverdue={handleToggleOverdue}
         onUpdateNotes={handleUpdateNotes}
         onChangeWifi={handleChangeDeviceWifi}
         onMoveDevice={async (deviceId, targetRack, targetRow, targetCol) => {

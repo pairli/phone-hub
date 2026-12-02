@@ -109,6 +109,7 @@ export const api = {
       wifi_id?: string;
       status?: string;
       duty?: boolean;
+      overdue?: boolean;
     }) => {
       const qs = new URLSearchParams();
       if (params?.q) qs.set('q', params.q);
@@ -116,6 +117,7 @@ export const api = {
       if (params?.wifi_id && params.wifi_id !== 'all') qs.set('wifi_id', params.wifi_id);
       if (params?.status && params.status !== 'all') qs.set('status', params.status);
       if (params?.duty) qs.set('duty', '1');
+      if (params?.overdue) qs.set('overdue', '1');
       const query = qs.toString();
       return request<{ items: Device[]; racks: string[] }>(
         `/api/devices${query ? `?${query}` : ''}`
@@ -125,6 +127,9 @@ export const api = {
       device_code: string;
       phone_number: string;
       lock_passcode: string;
+      carrier: string;
+      plan_info: string;
+      renewal_date: string;
       rack_name: string;
       shelf_slot: string;
       row_index: number | null;
@@ -144,6 +149,9 @@ export const api = {
         device_code: string;
         phone_number: string;
         lock_passcode: string;
+        carrier: string;
+        plan_info: string;
+        renewal_date: string;
         rack_name: string;
         shelf_slot: string;
         row_index: number | null;
@@ -167,6 +175,11 @@ export const api = {
       request<{ item: Device }>(`/api/devices/${id}/duty`, {
         method: 'PATCH',
         body: JSON.stringify({ tonight_duty }),
+      }),
+    updateOverdue: (id: number, is_overdue: boolean) =>
+      request<{ item: Device }>(`/api/devices/${id}/overdue`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_overdue }),
       }),
     updateNotes: (id: number, notes: string) =>
       request<{ item: Device }>(`/api/devices/${id}/notes`, {

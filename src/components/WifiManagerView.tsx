@@ -197,6 +197,7 @@ export function WifiManagerView({
                           securityType: wifi.security_type,
                           band: wifi.band,
                           location: wifi.location,
+                          notes: wifi.notes,
                         })
                       }
                     >

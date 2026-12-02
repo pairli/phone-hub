@@ -45,6 +45,7 @@ interface DeviceFormDialogProps {
   prefillSlot: PrefillSlot | null;
   wifiList: WifiNetwork[];
   racks: RackConfig[];
+  existingCarriers: string[];
   onClose: () => void;
   onSaved: () => Promise<void>;
   onDelete?: (device: Device) => Promise<void>;
@@ -56,6 +57,7 @@ export function DeviceFormDialog({
   prefillSlot,
   wifiList,
   racks,
+  existingCarriers,
   onClose,
   onSaved,
   onDelete,
@@ -63,6 +65,9 @@ export function DeviceFormDialog({
   const [deviceCode, setDeviceCode] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [lockPasscode, setLockPasscode] = useState('');
+  const [carrier, setCarrier] = useState('');
+  const [planInfo, setPlanInfo] = useState('');
+  const [renewalDate, setRenewalDate] = useState('');
   const [rackName, setRackName] = useState('1号手机架');
   const [rowIndex, setRowIndex] = useState<string>('');
   const [colIndex, setColIndex] = useState<string>('');
@@ -81,6 +86,9 @@ export function DeviceFormDialog({
       setDeviceCode(editing.device_code);
       setPhoneNumber(editing.phone_number);
       setLockPasscode(editing.lock_passcode ?? '');
+      setCarrier(editing.carrier ?? '');
+      setPlanInfo(editing.plan_info ?? '');
+      setRenewalDate(editing.renewal_date ?? '');
       setRackName(editing.rack_name);
       setRowIndex(editing.row_index ? String(editing.row_index) : '');
       setColIndex(editing.col_index ? String(editing.col_index) : '');
@@ -91,6 +99,9 @@ export function DeviceFormDialog({
       setDeviceCode(`R${prefillSlot.row}-${String(prefillSlot.col).padStart(2, '0')}`);
       setPhoneNumber('');
       setLockPasscode('');
+      setCarrier('');
+      setPlanInfo('');
+      setRenewalDate('');
       setRackName(prefillSlot.rackName);
       setRowIndex(String(prefillSlot.row));
       setColIndex(String(prefillSlot.col));
@@ -101,6 +112,9 @@ export function DeviceFormDialog({
       setDeviceCode('');
       setPhoneNumber('');
       setLockPasscode('');
+      setCarrier('');
+      setPlanInfo('');
+      setRenewalDate('');
       setRackName(racks[0]?.name || '1号手机架');
       setRowIndex('');
       setColIndex('');
@@ -128,6 +142,9 @@ export function DeviceFormDialog({
         device_code: deviceCode.trim(),
         phone_number: phoneNumber.trim(),
         lock_passcode: lockPasscode.trim(),
+        carrier: carrier.trim(),
+        plan_info: planInfo.trim(),
+        renewal_date: renewalDate.trim(),
         rack_name: rackName.trim() || '1号手机架',
         shelf_slot: shelfSlot,
         row_index: rNum,
@@ -234,6 +251,44 @@ export function DeviceFormDialog({
                 placeholder="如 8"
                 value={colIndex}
                 onChange={(e) => setColIndex(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="carrier">卡片运营商</Label>
+              <Input
+                id="carrier"
+                list="carrier-suggestions"
+                placeholder="如 Ultra Mobile / T-Mobile"
+                value={carrier}
+                onChange={(e) => setCarrier(e.target.value)}
+              />
+              <datalist id="carrier-suggestions">
+                {existingCarriers.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="plan_info">套餐</Label>
+              <Input
+                id="plan_info"
+                placeholder="如 $3/月 PayGo"
+                value={planInfo}
+                onChange={(e) => setPlanInfo(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="renewal_date">到期 / 续费日期</Label>
+              <Input
+                id="renewal_date"
+                type="date"
+                value={renewalDate}
+                onChange={(e) => setRenewalDate(e.target.value)}
               />
             </div>
           </div>
