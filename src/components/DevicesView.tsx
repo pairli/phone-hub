@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  CalendarClock,
   Copy,
   FileSpreadsheet,
   LayoutGrid,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Device, RackConfig, WifiNetwork } from '@/types';
+import { getRenewalInfo } from '@/lib/renewal';
 import { copyText } from '@/lib/utils';
 import type { WifiReconnectTarget } from './WifiReconnectDialog';
 import { RackVisualView } from './RackVisualView';
@@ -70,13 +72,16 @@ interface DevicesViewProps {
   wifiFilter: string;
   dutyOnly: boolean;
   overdueOnly: boolean;
+  expiringOnly: boolean;
   tonightDutyCount: number;
   overdueCount: number;
+  expiringCount: number;
   onSearchChange: (val: string) => void;
   onRackFilterChange: (val: string) => void;
   onWifiFilterChange: (val: string) => void;
   onDutyOnlyChange: (val: boolean) => void;
   onOverdueOnlyChange: (val: boolean) => void;
+  onExpiringOnlyChange: (val: boolean) => void;
   onClearAllDuty: () => Promise<void>;
   onToggleDuty: (deviceId: number, tonightDuty: boolean) => Promise<void>;
   onToggleOverdue: (deviceId: number, isOverdue: boolean) => Promise<void>;
@@ -107,13 +112,16 @@ export function DevicesView({
   wifiFilter,
   dutyOnly,
   overdueOnly,
+  expiringOnly,
   tonightDutyCount,
   overdueCount,
+  expiringCount,
   onSearchChange,
   onRackFilterChange,
   onWifiFilterChange,
   onDutyOnlyChange,
   onOverdueOnlyChange,
+  onExpiringOnlyChange,
   onClearAllDuty,
   onToggleDuty,
   onToggleOverdue,
@@ -161,7 +169,8 @@ export function DevicesView({
     rackFilter !== 'all' ||
     wifiFilter !== 'all' ||
     dutyOnly ||
-    overdueOnly;
+    overdueOnly ||
+    expiringOnly;
 
   return (
     <div className="space-y-4">
@@ -242,6 +251,21 @@ export function DevicesView({
                   欠费 ({overdueCount})
                 </Button>
 
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={expiringOnly ? 'default' : 'outline'}
+                  onClick={() => onExpiringOnlyChange(!expiringOnly)}
+                  className={
+                    expiringOnly
+                      ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                      : 'border-amber-300 text-amber-700 hover:bg-amber-50'
+                  }
+                >
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  到期提醒 ({expiringCount})
+                </Button>
+
                 {tonightDutyCount > 0 && (
                   <Button
                     type="button"
@@ -266,6 +290,7 @@ export function DevicesView({
                       onWifiFilterChange('all');
                       onDutyOnlyChange(false);
                       onOverdueOnlyChange(false);
+                      onExpiringOnlyChange(false);
                     }}
                   >
                     重置筛选
@@ -320,7 +345,11 @@ export function DevicesView({
           allDevices={allDevices}
           matchedDeviceIds={matchedDeviceIds}
           hasActiveFilters={
-            Boolean(search) || wifiFilter !== 'all' || dutyOnly || overdueOnly
+            Boolean(search) ||
+            wifiFilter !== 'all' ||
+            dutyOnly ||
+            overdueOnly ||
+            expiringOnly
           }
           rackFilter={rackFilter}
           isAdmin={isAdmin}
@@ -348,128 +377,155 @@ export function DevicesView({
         <>
           {/* Mobile responsive card list (< md) */}
           <div className="space-y-2.5 md:hidden">
-            {devices.map((device) => (
-              <Card
-                key={device.id}
-                className={
-                  device.is_overdue
-                    ? 'border-rose-400 bg-rose-50/25'
-                    : device.tonight_duty
-                      ? 'border-violet-400 bg-violet-50/25'
-                      : undefined
-                }
-              >
-                <CardContent className="p-3.5 space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono font-bold text-sm">
-                          {device.device_code}
-                        </span>
-                        <Badge variant="secondary" className="font-mono text-[11px]">
-                          {device.rack_name}
-                          {device.shelf_slot ? ` · ${device.shelf_slot}` : ''}
-                        </Badge>
-                        {Boolean(device.is_overdue) && (
-                          <Badge variant="danger" className="gap-1 text-[11px]">
-                            <AlertCircle className="h-3 w-3" />
-                            欠费
+            {devices.map((device) => {
+              const renewal = getRenewalInfo(device.renewal_date);
+              return (
+                <Card
+                  key={device.id}
+                  className={
+                    device.is_overdue || renewal.state === 'expired'
+                      ? 'border-rose-400 bg-rose-50/25'
+                      : renewal.state === 'soon'
+                        ? 'border-amber-400 bg-amber-50/25'
+                        : device.tonight_duty
+                          ? 'border-violet-400 bg-violet-50/25'
+                          : undefined
+                  }
+                >
+                  <CardContent className="p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono font-bold text-sm">
+                            {device.device_code}
+                          </span>
+                          <Badge variant="secondary" className="font-mono text-[11px]">
+                            {device.rack_name}
+                            {device.shelf_slot ? ` · ${device.shelf_slot}` : ''}
                           </Badge>
+                          {Boolean(device.is_overdue) && (
+                            <Badge variant="danger" className="gap-1 text-[11px]">
+                              <AlertCircle className="h-3 w-3" />
+                              欠费
+                            </Badge>
+                          )}
+                          {renewal.state === 'expired' && (
+                            <Badge variant="danger" className="gap-1 text-[11px]">
+                              <CalendarClock className="h-3 w-3" />
+                              {renewal.label}
+                            </Badge>
+                          )}
+                          {renewal.state === 'soon' && (
+                            <Badge variant="warning" className="gap-1 text-[11px]">
+                              <CalendarClock className="h-3 w-3" />
+                              {renewal.label}
+                            </Badge>
+                          )}
+                        </div>
+                        {device.phone_number && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyPhone(device.phone_number)}
+                            className="mt-1 inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                          >
+                            <span>{device.phone_number}</span>
+                            <Copy className="h-3 w-3" />
+                          </button>
                         )}
                       </div>
-                      {device.phone_number && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyPhone(device.phone_number)}
-                          className="mt-1 inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-                        >
-                          <span>{device.phone_number}</span>
-                          <Copy className="h-3 w-3" />
-                        </button>
-                      )}
-                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void onToggleDuty(device.id, !Boolean(device.tonight_duty))
-                      }
-                      className="cursor-pointer shrink-0"
-                    >
-                      {device.tonight_duty ? (
-                        <Badge variant="duty" className="gap-1">
-                          <PhoneCall className="h-3 w-3" />
-                          今晚接听
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="gap-1 text-muted-foreground">
-                          <PhoneCall className="h-3 w-3" />
-                          设为接听
-                        </Badge>
-                      )}
-                    </button>
-                  </div>
-
-                  {(device.carrier || device.plan_info || device.renewal_date) && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                      {device.carrier && (
-                        <Badge variant="outline" className="font-normal">
-                          {device.carrier}
-                        </Badge>
-                      )}
-                      {device.plan_info && <span>{device.plan_info}</span>}
-                      {device.renewal_date && (
-                        <span className="font-mono">到期 {device.renewal_date}</span>
-                      )}
-                    </div>
-                  )}
-
-                  {(device.model || device.notes) && (
-                    <p className="text-xs text-muted-foreground truncate">
-                      {[device.model, device.notes].filter(Boolean).join(' · ')}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t">
-                    <div className="flex items-center gap-1.5 min-w-0 text-xs">
-                      {device.wifi_ssid ? (
-                        <>
-                          <Wifi className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span className="font-medium truncate">{device.wifi_ssid}</span>
-                        </>
-                      ) : (
-                        <>
-                          <WifiOff className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span className="text-muted-foreground">未绑定 Wi-Fi</span>
-                        </>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 px-2.5 text-xs"
-                        onClick={() => triggerReconnect(device)}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void onToggleDuty(device.id, !Boolean(device.tonight_duty))
+                        }
+                        className="cursor-pointer shrink-0"
                       >
-                        <QrCode className="h-3.5 w-3.5" />
-                        详情 / 扫码
-                      </Button>
-                      {isAdmin && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7"
-                          onClick={() => onEditDevice(device)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
+                        {device.tonight_duty ? (
+                          <Badge variant="duty" className="gap-1">
+                            <PhoneCall className="h-3 w-3" />
+                            今晚接听
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="gap-1 text-muted-foreground">
+                            <PhoneCall className="h-3 w-3" />
+                            设为接听
+                          </Badge>
+                        )}
+                      </button>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+
+                    {(device.carrier || device.plan_info || device.renewal_date) && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                        {device.carrier && (
+                          <Badge variant="outline" className="font-normal">
+                            {device.carrier}
+                          </Badge>
+                        )}
+                        {device.plan_info && <span>{device.plan_info}</span>}
+                        {device.renewal_date && (
+                          <span
+                            className={`font-mono ${
+                              renewal.state === 'expired'
+                                ? 'text-rose-600 font-semibold'
+                                : renewal.state === 'soon'
+                                  ? 'text-amber-700 font-semibold'
+                                  : ''
+                            }`}
+                          >
+                            到期 {device.renewal_date}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {(device.model || device.notes) && (
+                      <p className="text-xs text-muted-foreground truncate">
+                        {[device.model, device.notes].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t">
+                      <div className="flex items-center gap-1.5 min-w-0 text-xs">
+                        {device.wifi_ssid ? (
+                          <>
+                            <Wifi className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            <span className="font-medium truncate">{device.wifi_ssid}</span>
+                          </>
+                        ) : (
+                          <>
+                            <WifiOff className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            <span className="text-muted-foreground">未绑定 Wi-Fi</span>
+                          </>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2.5 text-xs"
+                          onClick={() => triggerReconnect(device)}
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          详情 / 扫码
+                        </Button>
+                        {isAdmin && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7"
+                            onClick={() => onEditDevice(device)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
 
           {/* Desktop Table view (>= md) */}
@@ -488,200 +544,231 @@ export function DevicesView({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {devices.map((device) => (
-                <TableRow
-                  key={device.id}
-                  className={device.is_overdue ? 'bg-rose-50/35' : undefined}
-                >
-                  <TableCell>
-                    <span className="font-mono font-semibold text-sm">
-                      {device.device_code}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-medium">{device.rack_name}</span>
-                      {device.shelf_slot && (
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {device.shelf_slot}
+              {devices.map((device) => {
+                const renewal = getRenewalInfo(device.renewal_date);
+                return (
+                  <TableRow
+                    key={device.id}
+                    className={
+                      device.is_overdue || renewal.state === 'expired'
+                        ? 'bg-rose-50/35'
+                        : renewal.state === 'soon'
+                          ? 'bg-amber-50/35'
+                          : undefined
+                    }
+                  >
+                    <TableCell>
+                      <span className="font-mono font-semibold text-sm">
+                        {device.device_code}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium">{device.rack_name}</span>
+                        {device.shelf_slot && (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {device.shelf_slot}
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {device.phone_number ? (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyPhone(device.phone_number)}
+                          className="group inline-flex items-center gap-1.5 font-mono text-sm hover:text-primary cursor-pointer"
+                          title="点击复制手机号"
+                        >
+                          <span>{device.phone_number}</span>
+                          <Copy className="h-3.5 w-3.5 opacity-0 group-hover:opacity-70 transition-opacity" />
+                        </button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">未填</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {device.carrier || device.plan_info || device.renewal_date ? (
+                        <div className="max-w-[200px] space-y-0.5">
+                          {device.carrier && (
+                            <div className="text-xs font-medium truncate">
+                              {device.carrier}
+                            </div>
+                          )}
+                          {device.plan_info && (
+                            <div
+                              className="text-xs text-muted-foreground truncate"
+                              title={device.plan_info}
+                            >
+                              {device.plan_info}
+                            </div>
+                          )}
+                          {device.renewal_date && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span
+                                className={`font-mono text-[11px] ${
+                                  renewal.state === 'expired'
+                                    ? 'text-rose-600 font-semibold'
+                                    : renewal.state === 'soon'
+                                      ? 'text-amber-700 font-semibold'
+                                      : 'text-muted-foreground'
+                                }`}
+                              >
+                                {device.renewal_date}
+                              </span>
+                              {renewal.state === 'expired' && (
+                                <Badge variant="danger" className="h-4 px-1.5 text-[10px]">
+                                  {renewal.label}
+                                </Badge>
+                              )}
+                              {renewal.state === 'soon' && (
+                                <Badge variant="warning" className="h-4 px-1.5 text-[10px]">
+                                  {renewal.label}
+                                </Badge>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">-</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {device.wifi_ssid ? (
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Wifi className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            <span className="font-medium text-sm truncate max-w-[160px]">
+                              {device.wifi_ssid}
+                            </span>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2.5 text-xs shrink-0"
+                            onClick={() => triggerReconnect(device, 'wifi')}
+                          >
+                            <QrCode className="h-3.5 w-3.5" />
+                            密码 / 扫码
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                          <WifiOff className="h-3.5 w-3.5" />
+                          未绑定
                         </span>
                       )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {device.phone_number ? (
-                      <button
-                        type="button"
-                        onClick={() => handleCopyPhone(device.phone_number)}
-                        className="group inline-flex items-center gap-1.5 font-mono text-sm hover:text-primary cursor-pointer"
-                        title="点击复制手机号"
-                      >
-                        <span>{device.phone_number}</span>
-                        <Copy className="h-3.5 w-3.5 opacity-0 group-hover:opacity-70 transition-opacity" />
-                      </button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">未填</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {device.carrier || device.plan_info || device.renewal_date ? (
-                      <div className="max-w-[180px] space-y-0.5">
-                        {device.carrier && (
-                          <div className="text-xs font-medium truncate">{device.carrier}</div>
-                        )}
-                        {device.plan_info && (
-                          <div
-                            className="text-xs text-muted-foreground truncate"
-                            title={device.plan_info}
-                          >
-                            {device.plan_info}
-                          </div>
-                        )}
-                        {device.renewal_date && (
-                          <div className="font-mono text-[11px] text-muted-foreground">
-                            到期 {device.renewal_date}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">-</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {device.wifi_ssid ? (
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <Wifi className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span className="font-medium text-sm truncate max-w-[160px]">
-                            {device.wifi_ssid}
-                          </span>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2.5 text-xs shrink-0"
-                          onClick={() => triggerReconnect(device, 'wifi')}
-                        >
-                          <QrCode className="h-3.5 w-3.5" />
-                          密码 / 扫码
-                        </Button>
-                      </div>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                        <WifiOff className="h-3.5 w-3.5" />
-                        未绑定
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void onToggleDuty(device.id, !Boolean(device.tonight_duty))
-                        }
-                        className="cursor-pointer"
-                        title={
-                          device.tonight_duty
-                            ? '点击取消「今晚接听」'
-                            : '点击标记为「今晚接听」'
-                        }
-                      >
-                        {device.tonight_duty ? (
-                          <Badge variant="duty" className="gap-1">
-                            <PhoneCall className="h-3 w-3" />
-                            今晚接听
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="gap-1 text-muted-foreground hover:border-violet-300 hover:text-violet-700"
-                          >
-                            <PhoneCall className="h-3 w-3" />
-                            设为接听
-                          </Badge>
-                        )}
-                      </button>
-
-                      {isAdmin ? (
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
-                            void onToggleOverdue(device.id, !Boolean(device.is_overdue))
+                            void onToggleDuty(device.id, !Boolean(device.tonight_duty))
                           }
                           className="cursor-pointer"
-                          title={device.is_overdue ? '点击取消欠费标记' : '点击标记欠费'}
+                          title={
+                            device.tonight_duty
+                              ? '点击取消「今晚接听」'
+                              : '点击标记为「今晚接听」'
+                          }
                         >
-                          {device.is_overdue ? (
-                            <Badge variant="danger" className="gap-1">
-                              <AlertCircle className="h-3 w-3" />
-                              欠费
+                          {device.tonight_duty ? (
+                            <Badge variant="duty" className="gap-1">
+                              <PhoneCall className="h-3 w-3" />
+                              今晚接听
                             </Badge>
                           ) : (
                             <Badge
                               variant="outline"
-                              className="gap-1 text-muted-foreground hover:border-rose-300 hover:text-rose-600"
+                              className="gap-1 text-muted-foreground hover:border-violet-300 hover:text-violet-700"
                             >
-                              <AlertCircle className="h-3 w-3" />
-                              标欠费
+                              <PhoneCall className="h-3 w-3" />
+                              设为接听
                             </Badge>
                           )}
                         </button>
-                      ) : (
-                        Boolean(device.is_overdue) && (
-                          <Badge variant="danger" className="gap-1">
-                            <AlertCircle className="h-3 w-3" />
-                            欠费
-                          </Badge>
-                        )
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="max-w-[200px]">
-                      {device.model && (
-                        <div className="text-xs font-medium truncate">{device.model}</div>
-                      )}
-                      {device.notes && (
-                        <div
-                          className="text-xs text-muted-foreground truncate"
-                          title={device.notes}
-                        >
-                          {device.notes}
-                        </div>
-                      )}
-                      {!device.model && !device.notes && (
-                        <span className="text-xs text-muted-foreground">-</span>
-                      )}
-                    </div>
-                  </TableCell>
-                  {isAdmin && (
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => onEditDevice(device)}>
-                            <Pencil className="h-4 w-4" />
-                            编辑设备
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            onClick={() => setDeletingDevice(device)}
+
+                        {isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void onToggleOverdue(device.id, !Boolean(device.is_overdue))
+                            }
+                            className="cursor-pointer"
+                            title={device.is_overdue ? '点击取消欠费标记' : '点击标记欠费'}
                           >
-                            <Trash2 className="h-4 w-4" />
-                            删除设备
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                            {device.is_overdue ? (
+                              <Badge variant="danger" className="gap-1">
+                                <AlertCircle className="h-3 w-3" />
+                                欠费
+                              </Badge>
+                            ) : (
+                              <Badge
+                                variant="outline"
+                                className="gap-1 text-muted-foreground hover:border-rose-300 hover:text-rose-600"
+                              >
+                                <AlertCircle className="h-3 w-3" />
+                                标欠费
+                              </Badge>
+                            )}
+                          </button>
+                        ) : (
+                          Boolean(device.is_overdue) && (
+                            <Badge variant="danger" className="gap-1">
+                              <AlertCircle className="h-3 w-3" />
+                              欠费
+                            </Badge>
+                          )
+                        )}
+                      </div>
                     </TableCell>
-                  )}
-                </TableRow>
-              ))}
+                    <TableCell>
+                      <div className="max-w-[200px]">
+                        {device.model && (
+                          <div className="text-xs font-medium truncate">{device.model}</div>
+                        )}
+                        {device.notes && (
+                          <div
+                            className="text-xs text-muted-foreground truncate"
+                            title={device.notes}
+                          >
+                            {device.notes}
+                          </div>
+                        )}
+                        {!device.model && !device.notes && (
+                          <span className="text-xs text-muted-foreground">-</span>
+                        )}
+                      </div>
+                    </TableCell>
+                    {isAdmin && (
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => onEditDevice(device)}>
+                              <Pencil className="h-4 w-4" />
+                              编辑设备
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() => setDeletingDevice(device)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                              删除设备
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })}
             </TableBody>
             </Table>
           </Card>

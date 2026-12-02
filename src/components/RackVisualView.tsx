@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeftRight,
+  CalendarClock,
   ChevronLeft,
   ChevronRight,
   Columns3,
@@ -16,6 +17,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import type { Device, RackConfig } from '@/types';
+import { getRenewalInfo } from '@/lib/renewal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -267,7 +269,11 @@ export function RackVisualView({
           </span>
           <span className="inline-flex items-center gap-1 rounded-md bg-rose-100 px-1.5 py-0.5 text-rose-700 font-medium">
             <AlertCircle className="h-3 w-3" />
-            欠费
+            欠费 / 已过期
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-amber-800 font-medium">
+            <CalendarClock className="h-3 w-3" />
+            临期(7天内)
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-xs border border-dashed border-zinc-400 bg-zinc-100" />
@@ -337,6 +343,10 @@ export function RackVisualView({
           const totalSlots = rack.rows * rack.cols;
           const dutyCount = rackDevices.filter((d) => Boolean(d.tonight_duty)).length;
           const overdueCount = rackDevices.filter((d) => Boolean(d.is_overdue)).length;
+          const expiringCount = rackDevices.filter((d) => {
+            const r = getRenewalInfo(d.renewal_date);
+            return r.state === 'expired' || r.state === 'soon';
+          }).length;
           const colsArray = Array.from({ length: rack.cols }, (_, i) => i + 1);
           const rowsArray = Array.from({ length: rack.rows }, (_, i) => i + 1);
 
@@ -369,6 +379,12 @@ export function RackVisualView({
                         <Badge variant="danger" className="gap-1 text-[11px]">
                           <AlertCircle className="h-3 w-3" />
                           欠费 {overdueCount} 台
+                        </Badge>
+                      )}
+                      {expiringCount > 0 && (
+                        <Badge variant="warning" className="gap-1 text-[11px]">
+                          <CalendarClock className="h-3 w-3" />
+                          到期提醒 {expiringCount} 台
                         </Badge>
                       )}
                     </div>
@@ -499,6 +515,9 @@ export function RackVisualView({
                           const isDimmed = hasActiveFilters && !isMatched;
                           const isDuty = Boolean(device.tonight_duty);
                           const isOverdue = Boolean(device.is_overdue);
+                          const renewal = getRenewalInfo(device.renewal_date);
+                          const isExpired = renewal.state === 'expired';
+                          const isExpiringSoon = renewal.state === 'soon';
 
                           return (
                             <button
@@ -507,11 +526,13 @@ export function RackVisualView({
                               onClick={() => onSelectDevice(device)}
                               className={cn(
                                 'flex min-h-[82px] flex-col justify-between rounded-lg border-2 bg-white p-1.5 text-left shadow-xs active:scale-[0.98] transition-all cursor-pointer',
-                                isOverdue
+                                isOverdue || isExpired
                                   ? 'border-rose-500 bg-rose-50/45'
-                                  : isDuty
-                                    ? 'border-violet-500 bg-violet-50/40'
-                                    : 'border-zinc-800/85',
+                                  : isExpiringSoon
+                                    ? 'border-amber-500 bg-amber-50/45'
+                                    : isDuty
+                                      ? 'border-violet-500 bg-violet-50/40'
+                                      : 'border-zinc-800/85',
                                 hasActiveFilters &&
                                   isMatched &&
                                   'ring-2 ring-blue-500 ring-offset-1',
@@ -526,14 +547,22 @@ export function RackVisualView({
                                   {device.notes && (
                                     <StickyNote className="h-2.5 w-2.5 text-amber-500" />
                                   )}
-                                  {isOverdue && (
+                                  {isOverdue ? (
                                     <span className="rounded bg-rose-600 px-1 text-[8px] font-bold text-white leading-tight">
                                       欠
                                     </span>
-                                  )}
+                                  ) : isExpired ? (
+                                    <span className="rounded bg-rose-600 px-1 text-[8px] font-bold text-white leading-tight">
+                                      过
+                                    </span>
+                                  ) : isExpiringSoon ? (
+                                    <span className="rounded bg-amber-500 px-1 text-[8px] font-bold text-white leading-tight">
+                                      期
+                                    </span>
+                                  ) : null}
                                   {isDuty ? (
                                     <PhoneCall className="h-3 w-3 text-violet-600" />
-                                  ) : !isOverdue ? (
+                                  ) : !isOverdue && !isExpired && !isExpiringSoon ? (
                                     <span className="font-mono text-[9px] text-zinc-400">
                                       {String(col).padStart(2, '0')}
                                     </span>
@@ -692,8 +721,33 @@ export function RackVisualView({
                         const isDimmed = hasActiveFilters && !isMatched;
                         const isDuty = Boolean(device.tonight_duty);
                         const isOverdue = Boolean(device.is_overdue);
+                        const renewal = getRenewalInfo(device.renewal_date);
+                        const isExpired = renewal.state === 'expired';
+                        const isExpiringSoon = renewal.state === 'soon';
                         const isDraggingSelf = draggingId === device.id;
                         const isSwapTarget = isDragOver && !isDraggingSelf;
+
+                        let ribbonText = '';
+                        let ribbonClass = '';
+                        let ribbonIcon: 'alert' | 'calendar' | 'phone' | null = null;
+
+                        if (isOverdue) {
+                          ribbonText = isDuty ? '今晚接听 · 欠费' : '欠费';
+                          ribbonClass = 'bg-rose-600';
+                          ribbonIcon = 'alert';
+                        } else if (isExpired) {
+                          ribbonText = isDuty ? `今晚 · ${renewal.shortLabel}` : renewal.shortLabel;
+                          ribbonClass = 'bg-rose-600';
+                          ribbonIcon = 'calendar';
+                        } else if (isExpiringSoon) {
+                          ribbonText = isDuty ? `今晚 · ${renewal.shortLabel}` : renewal.shortLabel;
+                          ribbonClass = 'bg-amber-500';
+                          ribbonIcon = 'calendar';
+                        } else if (isDuty) {
+                          ribbonText = '今晚接听';
+                          ribbonClass = 'bg-violet-600';
+                          ribbonIcon = 'phone';
+                        }
 
                         return (
                           <button
@@ -708,10 +762,12 @@ export function RackVisualView({
                             onClick={() => onSelectDevice(device)}
                             className={cn(
                               'group relative flex min-h-[126px] flex-col justify-between rounded-xl border-2 bg-white p-2 text-left transition-all shadow-xs hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none cursor-grab active:cursor-grabbing',
-                              isOverdue && isDuty
-                                ? 'border-rose-500 bg-rose-50/60 ring-2 ring-rose-200 hover:border-rose-600'
-                                : isOverdue
-                                  ? 'border-rose-500 bg-rose-50/45 ring-1 ring-rose-200 hover:border-rose-600'
+                              isOverdue || isExpired
+                                ? isDuty
+                                  ? 'border-rose-500 bg-rose-50/60 ring-2 ring-rose-200 hover:border-rose-600'
+                                  : 'border-rose-500 bg-rose-50/45 ring-1 ring-rose-200 hover:border-rose-600'
+                                : isExpiringSoon
+                                  ? 'border-amber-500 bg-amber-50/45 ring-1 ring-amber-200 hover:border-amber-600'
                                   : isDuty
                                     ? 'border-violet-500 bg-violet-50/35 ring-1 ring-violet-200 hover:border-violet-600'
                                     : 'border-zinc-800/85 hover:border-zinc-950',
@@ -723,7 +779,7 @@ export function RackVisualView({
                               isSwapTarget &&
                                 'border-blue-500 ring-2 ring-blue-500 ring-offset-1 bg-blue-50/70 scale-[1.02]'
                             )}
-                            title={`${device.device_code}${isOverdue ? ' [欠费]' : ''}${isDuty ? ' [今晚接听]' : ''} · 点击查看详情，拖动可换位`}
+                            title={`${device.device_code}${isOverdue ? ' [欠费]' : ''}${isExpired || isExpiringSoon ? ` [${renewal.label}]` : ''}${isDuty ? ' [今晚接听]' : ''} · 点击查看详情，拖动可换位`}
                           >
                             {/* Swap indicator overlay while hovering another phone */}
                             {isSwapTarget && (
@@ -735,21 +791,24 @@ export function RackVisualView({
                               </div>
                             )}
 
-                            {/* Phone top drag grip / Overdue / Tonight Duty ribbon */}
-                            {isOverdue && isDuty ? (
-                              <div className="mb-1 flex items-center justify-center gap-1 rounded-md bg-rose-600 px-1 py-0.5 text-[10px] font-semibold text-white">
-                                <AlertCircle className="h-2.5 w-2.5 shrink-0" />
-                                <span className="truncate">今晚接听 · 欠费</span>
-                              </div>
-                            ) : isOverdue ? (
-                              <div className="mb-1 flex items-center justify-center gap-1 rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                                <AlertCircle className="h-2.5 w-2.5 shrink-0" />
-                                <span>欠费</span>
-                              </div>
-                            ) : isDuty ? (
-                              <div className="mb-1 flex items-center justify-center gap-1 rounded-md bg-violet-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                                <PhoneCall className="h-2.5 w-2.5 shrink-0" />
-                                <span>今晚接听</span>
+                            {/* Phone top drag grip / Overdue / Renewal / Tonight Duty ribbon */}
+                            {ribbonText ? (
+                              <div
+                                className={cn(
+                                  'mb-1 flex items-center justify-center gap-1 rounded-md px-1 py-0.5 text-[10px] font-semibold text-white',
+                                  ribbonClass
+                                )}
+                              >
+                                {ribbonIcon === 'alert' && (
+                                  <AlertCircle className="h-2.5 w-2.5 shrink-0" />
+                                )}
+                                {ribbonIcon === 'calendar' && (
+                                  <CalendarClock className="h-2.5 w-2.5 shrink-0" />
+                                )}
+                                {ribbonIcon === 'phone' && (
+                                  <PhoneCall className="h-2.5 w-2.5 shrink-0" />
+                                )}
+                                <span className="truncate">{ribbonText}</span>
                               </div>
                             ) : (
                               <div className="mx-auto mb-1 flex items-center justify-center">

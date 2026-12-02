@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  CalendarClock,
   Database,
   LogOut,
   PhoneCall,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { api } from '@/lib/api';
+import { getRenewalInfo, isRenewalAlert } from '@/lib/renewal';
 import type {
   AuthState,
   DashboardStats,
@@ -55,6 +57,7 @@ export function App() {
   const [wifiFilter, setWifiFilter] = useState('all');
   const [dutyOnly, setDutyOnly] = useState(false);
   const [overdueOnly, setOverdueOnly] = useState(false);
+  const [expiringOnly, setExpiringOnly] = useState(false);
 
   // Dialog states
   const [deviceDialogOpen, setDeviceDialogOpen] = useState(false);
@@ -79,6 +82,22 @@ export function App() {
     }
     return Array.from(set).sort();
   }, [allDevices]);
+
+  const renewalStats = useMemo(() => {
+    let expired = 0;
+    let soon = 0;
+    for (const d of allDevices) {
+      const info = getRenewalInfo(d.renewal_date);
+      if (info.state === 'expired') expired++;
+      else if (info.state === 'soon') soon++;
+    }
+    return { expired, soon, total: expired + soon };
+  }, [allDevices]);
+
+  const displayedDevices = useMemo(() => {
+    if (!expiringOnly) return devices;
+    return devices.filter((d) => isRenewalAlert(d.renewal_date));
+  }, [devices, expiringOnly]);
 
   function toReconnectTarget(item: Device): WifiReconnectTarget {
     return {
@@ -439,6 +458,51 @@ export function App() {
           </Card>
         </div>
 
+        {/* Expiring / Expired Renewal Alert Banner (auto-shown only when needed) */}
+        {renewalStats.total > 0 && (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm ${
+              renewalStats.expired > 0
+                ? 'border-rose-200 bg-rose-50/70 text-rose-800'
+                : 'border-amber-200 bg-amber-50/70 text-amber-900'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <CalendarClock className="h-4 w-4 shrink-0" />
+              <span>
+                <strong className="font-semibold">套餐到期提醒：</strong>
+                {renewalStats.expired > 0 && (
+                  <span>
+                    <strong className="text-rose-700">{renewalStats.expired} 台已过期</strong>
+                    {renewalStats.soon > 0 ? '，' : ''}
+                  </span>
+                )}
+                {renewalStats.soon > 0 && (
+                  <span>
+                    <strong>{renewalStats.soon} 台</strong> 7 天内即将到期
+                  </span>
+                )}
+              </span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={expiringOnly ? 'default' : 'outline'}
+              className={
+                expiringOnly
+                  ? 'h-7 bg-amber-600 hover:bg-amber-700 text-white text-xs'
+                  : 'h-7 bg-white/80 text-xs'
+              }
+              onClick={() => {
+                setActiveTab('devices');
+                setExpiringOnly((v) => !v);
+              }}
+            >
+              {expiringOnly ? '显示全部设备' : '在机架上高亮查看'}
+            </Button>
+          </div>
+        )}
+
         {/* Main Workspace Tabs */}
         <Tabs
           value={isAdmin ? activeTab : 'devices'}
@@ -460,7 +524,7 @@ export function App() {
           <TabsContent value="devices" className={isAdmin ? undefined : 'mt-0'}>
             <DevicesView
               allDevices={allDevices}
-              devices={devices}
+              devices={displayedDevices}
               racks={racks}
               wifiList={wifiList}
               isAdmin={isAdmin}
@@ -469,13 +533,16 @@ export function App() {
               wifiFilter={wifiFilter}
               dutyOnly={dutyOnly}
               overdueOnly={overdueOnly}
+              expiringOnly={expiringOnly}
               tonightDutyCount={stats?.tonight_duty_devices ?? 0}
               overdueCount={stats?.overdue_devices ?? 0}
+              expiringCount={renewalStats.total}
               onSearchChange={setSearch}
               onRackFilterChange={setRackFilter}
               onWifiFilterChange={setWifiFilter}
               onDutyOnlyChange={setDutyOnly}
               onOverdueOnlyChange={setOverdueOnly}
+              onExpiringOnlyChange={setExpiringOnly}
               onClearAllDuty={handleClearAllDuty}
               onToggleDuty={async (id, duty) => {
                 await handleToggleDuty(id, duty);

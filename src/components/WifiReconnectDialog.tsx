@@ -22,6 +22,7 @@ import {
 import { toast } from 'sonner';
 import type { Device, RackConfig, WifiNetwork, WifiSecurityType } from '@/types';
 import { generateWifiQrDataUrl } from '@/lib/wifi-qr';
+import { getRenewalInfo } from '@/lib/renewal';
 import { copyText } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -374,6 +375,7 @@ export function WifiReconnectDialog({
   const hasUnsavedNotes =
     Boolean(device) && notesDraft.trim() !== (device?.notes ?? '').trim();
   const hasSavedNotes = Boolean(device?.notes && device.notes.trim().length > 0);
+  const renewalInfo = getRenewalInfo(device?.renewal_date);
 
   return (
     <Dialog open={Boolean(target)} onOpenChange={(open) => !open && onClose()}>
@@ -399,6 +401,18 @@ export function WifiReconnectDialog({
                   <Badge variant="danger" className="gap-1">
                     <AlertCircle className="h-3 w-3" />
                     欠费
+                  </Badge>
+                )}
+                {renewalInfo.state === 'expired' && (
+                  <Badge variant="danger" className="gap-1">
+                    <CalendarClock className="h-3 w-3" />
+                    {renewalInfo.label}
+                  </Badge>
+                )}
+                {renewalInfo.state === 'soon' && (
+                  <Badge variant="warning" className="gap-1">
+                    <CalendarClock className="h-3 w-3" />
+                    {renewalInfo.label}
                   </Badge>
                 )}
               </>
@@ -521,10 +535,30 @@ export function WifiReconnectDialog({
                   <div className="flex items-center justify-between gap-2 px-3 py-2.5">
                     <span className="text-muted-foreground">到期 / 续费日期</span>
                     {device.renewal_date ? (
-                      <span className="inline-flex items-center gap-1 font-mono font-medium">
-                        <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" />
-                        {device.renewal_date}
-                      </span>
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1 font-mono font-medium ${
+                            renewalInfo.state === 'expired'
+                              ? 'text-rose-600'
+                              : renewalInfo.state === 'soon'
+                                ? 'text-amber-700'
+                                : ''
+                          }`}
+                        >
+                          <CalendarClock className="h-3.5 w-3.5" />
+                          {device.renewal_date}
+                        </span>
+                        {renewalInfo.state === 'expired' && (
+                          <Badge variant="danger" className="h-5 text-[10px]">
+                            {renewalInfo.label}
+                          </Badge>
+                        )}
+                        {renewalInfo.state === 'soon' && (
+                          <Badge variant="warning" className="h-5 text-[10px]">
+                            {renewalInfo.label}
+                          </Badge>
+                        )}
+                      </div>
                     ) : (
                       <span className="text-muted-foreground">未填</span>
                     )}
