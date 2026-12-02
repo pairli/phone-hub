@@ -6,6 +6,7 @@ export interface ExportDeviceRow {
   lock_passcode: string;
   carrier: string;
   plan_info: string;
+  balance: string;
   renewal_date: string;
   rack_name: string;
   shelf_slot: string;
@@ -26,6 +27,7 @@ export interface ParsedImportRow {
   lock_passcode: string;
   carrier: string;
   plan_info: string;
+  balance: string;
   renewal_date: string;
   rack_name: string;
   shelf_slot: string;
@@ -43,6 +45,7 @@ const HEADERS = [
   { key: 'lock_passcode', label: '锁屏密码', width: 14 },
   { key: 'carrier', label: '运营商', width: 16 },
   { key: 'plan_info', label: '套餐', width: 20 },
+  { key: 'balance', label: '余额', width: 14 },
   { key: 'renewal_date', label: '到期/续费日期', width: 16 },
   { key: 'rack_name', label: '机架分组', width: 16 },
   { key: 'shelf_slot', label: '架位', width: 14 },
@@ -89,6 +92,7 @@ export function buildCsv(rows: ExportDeviceRow[]): string {
       row.lock_passcode,
       row.carrier,
       row.plan_info,
+      row.balance,
       row.renewal_date,
       row.rack_name,
       row.shelf_slot,
@@ -138,6 +142,7 @@ export async function buildXlsx(rows: ExportDeviceRow[]): Promise<Buffer> {
       lock_passcode: row.lock_passcode,
       carrier: row.carrier,
       plan_info: row.plan_info,
+      balance: row.balance,
       renewal_date: row.renewal_date,
       rack_name: row.rack_name,
       shelf_slot: row.shelf_slot,
@@ -153,6 +158,7 @@ export async function buildXlsx(rows: ExportDeviceRow[]): Promise<Buffer> {
   // Format phone numbers, lock passcodes, dates & device codes as text so Excel won't strip leading zeros
   sheet.getColumn('phone_number').numFmt = '@';
   sheet.getColumn('lock_passcode').numFmt = '@';
+  sheet.getColumn('balance').numFmt = '@';
   sheet.getColumn('renewal_date').numFmt = '@';
   sheet.getColumn('device_code').numFmt = '@';
   sheet.getColumn('wifi_password').numFmt = '@';
@@ -169,6 +175,7 @@ export function buildTemplateRows(): ExportDeviceRow[] {
       lock_passcode: '123456',
       carrier: 'Ultra Mobile',
       plan_info: '$3/月 PayGo',
+      balance: '$12.50',
       renewal_date: '2026-12-31',
       rack_name: '1号手机架',
       shelf_slot: '1层-01',
@@ -255,6 +262,10 @@ const HEADER_ALIASES: Record<string, keyof Omit<ParsedImportRow, 'rowNumber' | '
   套餐信息: 'plan_info',
   plan: 'plan_info',
   plan_info: 'plan_info',
+  余额: 'balance',
+  话费余额: 'balance',
+  卡片余额: 'balance',
+  balance: 'balance',
   '到期/续费日期': 'renewal_date',
   到期日期: 'renewal_date',
   续费日期: 'renewal_date',
@@ -321,6 +332,7 @@ function mapMatrixToRows(matrix: string[][]): ParsedImportRow[] {
       lock_passcode: '',
       carrier: '',
       plan_info: '',
+      balance: '',
       renewal_date: '',
       rack_name: '默认机架',
       shelf_slot: '',

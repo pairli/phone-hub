@@ -45,6 +45,7 @@ export function getDb(): DatabaseSync {
       lock_passcode TEXT NOT NULL DEFAULT '',
       carrier TEXT NOT NULL DEFAULT '',
       plan_info TEXT NOT NULL DEFAULT '',
+      balance TEXT NOT NULL DEFAULT '',
       renewal_date TEXT NOT NULL DEFAULT '',
       rack_name TEXT NOT NULL DEFAULT '1号手机架',
       shelf_slot TEXT NOT NULL DEFAULT '',
@@ -86,6 +87,9 @@ export function getDb(): DatabaseSync {
   }
   if (!colNames.has('plan_info')) {
     db.exec("ALTER TABLE devices ADD COLUMN plan_info TEXT NOT NULL DEFAULT ''");
+  }
+  if (!colNames.has('balance')) {
+    db.exec("ALTER TABLE devices ADD COLUMN balance TEXT NOT NULL DEFAULT ''");
   }
   if (!colNames.has('renewal_date')) {
     db.exec("ALTER TABLE devices ADD COLUMN renewal_date TEXT NOT NULL DEFAULT ''");

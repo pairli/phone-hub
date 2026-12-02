@@ -67,6 +67,7 @@ export function DeviceFormDialog({
   const [lockPasscode, setLockPasscode] = useState('');
   const [carrier, setCarrier] = useState('');
   const [planInfo, setPlanInfo] = useState('');
+  const [balance, setBalance] = useState('');
   const [renewalDate, setRenewalDate] = useState('');
   const [rackName, setRackName] = useState('1号手机架');
   const [rowIndex, setRowIndex] = useState<string>('');
@@ -88,6 +89,7 @@ export function DeviceFormDialog({
       setLockPasscode(editing.lock_passcode ?? '');
       setCarrier(editing.carrier ?? '');
       setPlanInfo(editing.plan_info ?? '');
+      setBalance(editing.balance ?? '');
       setRenewalDate(editing.renewal_date ?? '');
       setRackName(editing.rack_name);
       setRowIndex(editing.row_index ? String(editing.row_index) : '');
@@ -101,6 +103,7 @@ export function DeviceFormDialog({
       setLockPasscode('');
       setCarrier('');
       setPlanInfo('');
+      setBalance('');
       setRenewalDate('');
       setRackName(prefillSlot.rackName);
       setRowIndex(String(prefillSlot.row));
@@ -114,6 +117,7 @@ export function DeviceFormDialog({
       setLockPasscode('');
       setCarrier('');
       setPlanInfo('');
+      setBalance('');
       setRenewalDate('');
       setRackName(racks[0]?.name || '1号手机架');
       setRowIndex('');
@@ -144,6 +148,7 @@ export function DeviceFormDialog({
         lock_passcode: lockPasscode.trim(),
         carrier: carrier.trim(),
         plan_info: planInfo.trim(),
+        balance: balance.trim(),
         renewal_date: renewalDate.trim(),
         rack_name: rackName.trim() || '1号手机架',
         shelf_slot: shelfSlot,
@@ -255,7 +260,7 @@ export function DeviceFormDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="carrier">卡片运营商</Label>
               <Input
@@ -279,6 +284,17 @@ export function DeviceFormDialog({
                 placeholder="如 $3/月 PayGo"
                 value={planInfo}
                 onChange={(e) => setPlanInfo(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="balance">余额</Label>
+              <Input
+                id="balance"
+                placeholder="如 $12.50 或 ¥30"
+                value={balance}
+                onChange={(e) => setBalance(e.target.value)}
+                className="font-mono"
               />
             </div>
 

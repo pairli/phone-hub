@@ -455,7 +455,10 @@ export function DevicesView({
                       </button>
                     </div>
 
-                    {(device.carrier || device.plan_info || device.renewal_date) && (
+                    {(device.carrier ||
+                      device.plan_info ||
+                      device.balance ||
+                      device.renewal_date) && (
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                         {device.carrier && (
                           <Badge variant="outline" className="font-normal">
@@ -463,6 +466,11 @@ export function DevicesView({
                           </Badge>
                         )}
                         {device.plan_info && <span>{device.plan_info}</span>}
+                        {device.balance && (
+                          <span className="font-mono text-foreground font-medium">
+                            余额 {device.balance}
+                          </span>
+                        )}
                         {device.renewal_date && (
                           <span
                             className={`font-mono ${
@@ -588,11 +596,23 @@ export function DevicesView({
                       )}
                     </TableCell>
                     <TableCell>
-                      {device.carrier || device.plan_info || device.renewal_date ? (
+                      {device.carrier ||
+                      device.plan_info ||
+                      device.balance ||
+                      device.renewal_date ? (
                         <div className="max-w-[200px] space-y-0.5">
-                          {device.carrier && (
-                            <div className="text-xs font-medium truncate">
-                              {device.carrier}
+                          {(device.carrier || device.balance) && (
+                            <div className="flex items-center gap-1.5 text-xs">
+                              {device.carrier && (
+                                <span className="font-medium truncate">
+                                  {device.carrier}
+                                </span>
+                              )}
+                              {device.balance && (
+                                <span className="font-mono text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1 shrink-0">
+                                  {device.balance}
+                                </span>
+                              )}
                             </div>
                           )}
                           {device.plan_info && (

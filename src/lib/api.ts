@@ -129,6 +129,7 @@ export const api = {
       lock_passcode: string;
       carrier: string;
       plan_info: string;
+      balance: string;
       renewal_date: string;
       rack_name: string;
       shelf_slot: string;
@@ -151,6 +152,7 @@ export const api = {
         lock_passcode: string;
         carrier: string;
         plan_info: string;
+        balance: string;
         renewal_date: string;
         rack_name: string;
         shelf_slot: string;

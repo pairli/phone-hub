@@ -533,6 +533,13 @@ export function WifiReconnectDialog({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <span className="text-muted-foreground">余额</span>
+                    <span className="font-mono font-medium">
+                      {device.balance || '未填'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5">
                     <span className="text-muted-foreground">到期 / 续费日期</span>
                     {device.renewal_date ? (
                       <div className="inline-flex flex-wrap items-center justify-end gap-1.5">

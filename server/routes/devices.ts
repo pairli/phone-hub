@@ -26,6 +26,7 @@ const SELECT_DEVICE_SQL = `
     d.lock_passcode,
     d.carrier,
     d.plan_info,
+    d.balance,
     d.renewal_date,
     d.rack_name,
     d.shelf_slot,
@@ -175,6 +176,7 @@ deviceRoutes.get('/export', async (c) => {
       lock_passcode: String(r.lock_passcode ?? ''),
       carrier: String(r.carrier ?? ''),
       plan_info: String(r.plan_info ?? ''),
+      balance: String(r.balance ?? ''),
       renewal_date: String(r.renewal_date ?? ''),
       rack_name: String(r.rack_name ?? ''),
       shelf_slot: String(r.shelf_slot ?? ''),
@@ -257,14 +259,14 @@ deviceRoutes.post('/import', requireAdmin, async (c) => {
   const findDeviceByCode = db.prepare('SELECT id FROM devices WHERE device_code = ?');
   const insertDevice = db.prepare(`
     INSERT INTO devices (
-      device_code, phone_number, lock_passcode, carrier, plan_info, renewal_date,
+      device_code, phone_number, lock_passcode, carrier, plan_info, balance, renewal_date,
       rack_name, shelf_slot, row_index, col_index, wifi_id, model, status, notes
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const updateDevice = db.prepare(`
     UPDATE devices
-    SET phone_number = ?, lock_passcode = ?, carrier = ?, plan_info = ?, renewal_date = ?,
+    SET phone_number = ?, lock_passcode = ?, carrier = ?, plan_info = ?, balance = ?, renewal_date = ?,
         rack_name = ?, shelf_slot = ?, row_index = ?, col_index = ?,
         wifi_id = ?, model = ?, status = ?, notes = ?,
         updated_at = datetime('now', 'localtime')
@@ -309,6 +311,7 @@ deviceRoutes.post('/import', requireAdmin, async (c) => {
           row.lock_passcode,
           row.carrier,
           row.plan_info,
+          row.balance,
           row.renewal_date,
           rackName,
           slotLabel,
@@ -328,6 +331,7 @@ deviceRoutes.post('/import', requireAdmin, async (c) => {
           row.lock_passcode,
           row.carrier,
           row.plan_info,
+          row.balance,
           row.renewal_date,
           rackName,
           slotLabel,
@@ -363,6 +367,7 @@ deviceRoutes.post('/', requireAdmin, async (c) => {
     lock_passcode?: string;
     carrier?: string;
     plan_info?: string;
+    balance?: string;
     renewal_date?: string;
     rack_name?: string;
     shelf_slot?: string;
@@ -383,6 +388,7 @@ deviceRoutes.post('/', requireAdmin, async (c) => {
   const lockPasscode = (body.lock_passcode ?? '').trim();
   const carrier = (body.carrier ?? '').trim();
   const planInfo = (body.plan_info ?? '').trim();
+  const balance = (body.balance ?? '').trim();
   const renewalDate = (body.renewal_date ?? '').trim();
   const rackName = (body.rack_name ?? '').trim() || '1号手机架';
   const { rowIndex, colIndex, shelfSlot } = normalizeCoords(body);
@@ -420,10 +426,10 @@ deviceRoutes.post('/', requireAdmin, async (c) => {
       .prepare(
         `
         INSERT INTO devices (
-          device_code, phone_number, lock_passcode, carrier, plan_info, renewal_date,
+          device_code, phone_number, lock_passcode, carrier, plan_info, balance, renewal_date,
           rack_name, shelf_slot, row_index, col_index, wifi_id, model, status, notes
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `
       )
       .run(
@@ -432,6 +438,7 @@ deviceRoutes.post('/', requireAdmin, async (c) => {
         lockPasscode,
         carrier,
         planInfo,
+        balance,
         renewalDate,
         rackName,
         shelfSlot,
@@ -469,6 +476,7 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
     lock_passcode?: string;
     carrier?: string;
     plan_info?: string;
+    balance?: string;
     renewal_date?: string;
     rack_name?: string;
     shelf_slot?: string;
@@ -489,6 +497,7 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
   const lockPasscode = (body.lock_passcode ?? '').trim();
   const carrier = (body.carrier ?? '').trim();
   const planInfo = (body.plan_info ?? '').trim();
+  const balance = (body.balance ?? '').trim();
   const renewalDate = (body.renewal_date ?? '').trim();
   const rackName = (body.rack_name ?? '').trim() || '1号手机架';
   const { rowIndex, colIndex, shelfSlot } = normalizeCoords(body);
@@ -525,7 +534,7 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
       .prepare(
         `
         UPDATE devices
-        SET device_code = ?, phone_number = ?, lock_passcode = ?, carrier = ?, plan_info = ?, renewal_date = ?,
+        SET device_code = ?, phone_number = ?, lock_passcode = ?, carrier = ?, plan_info = ?, balance = ?, renewal_date = ?,
             rack_name = ?, shelf_slot = ?, row_index = ?, col_index = ?, wifi_id = ?, model = ?, status = ?, notes = ?,
             updated_at = datetime('now', 'localtime')
         WHERE id = ?
@@ -537,6 +546,7 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
         lockPasscode,
         carrier,
         planInfo,
+        balance,
         renewalDate,
         rackName,
         shelfSlot,
