@@ -22,6 +22,7 @@ wifiRoutes.get('/', (c) => {
         w.band,
         w.location,
         w.notes,
+        w.is_available,
         w.created_at,
         w.updated_at,
         COUNT(d.id) AS device_count
@@ -44,6 +45,7 @@ wifiRoutes.post('/', requireAdmin, async (c) => {
     band?: string;
     location?: string;
     notes?: string;
+    is_available?: boolean | number;
   }>();
 
   const ssid = (body.ssid ?? '').trim();
@@ -60,17 +62,19 @@ wifiRoutes.post('/', requireAdmin, async (c) => {
   const password = securityType === 'nopass' ? '' : (body.password ?? '');
   const location = (body.location ?? '').trim();
   const notes = (body.notes ?? '').trim();
+  const isAvailable =
+    body.is_available === undefined ? 1 : body.is_available ? 1 : 0;
 
   const db = getDb();
   try {
     const result = db
       .prepare(
         `
-        INSERT INTO wifi_networks (ssid, password, security_type, band, location, notes)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO wifi_networks (ssid, password, security_type, band, location, notes, is_available)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
       `
       )
-      .run(ssid, password, securityType, band, location, notes);
+      .run(ssid, password, securityType, band, location, notes, isAvailable);
 
     const created = db
       .prepare('SELECT *, 0 AS device_count FROM wifi_networks WHERE id = ?')
@@ -96,6 +100,7 @@ wifiRoutes.put('/:id', requireAdmin, async (c) => {
     band?: string;
     location?: string;
     notes?: string;
+    is_available?: boolean | number;
   }>();
 
   const ssid = (body.ssid ?? '').trim();
@@ -112,6 +117,8 @@ wifiRoutes.put('/:id', requireAdmin, async (c) => {
   const password = securityType === 'nopass' ? '' : (body.password ?? '');
   const location = (body.location ?? '').trim();
   const notes = (body.notes ?? '').trim();
+  const isAvailable =
+    body.is_available === undefined ? 1 : body.is_available ? 1 : 0;
 
   const db = getDb();
   try {
@@ -119,12 +126,12 @@ wifiRoutes.put('/:id', requireAdmin, async (c) => {
       .prepare(
         `
         UPDATE wifi_networks
-        SET ssid = ?, password = ?, security_type = ?, band = ?, location = ?, notes = ?,
+        SET ssid = ?, password = ?, security_type = ?, band = ?, location = ?, notes = ?, is_available = ?,
             updated_at = datetime('now', 'localtime')
         WHERE id = ?
       `
       )
-      .run(ssid, password, securityType, band, location, notes, id);
+      .run(ssid, password, securityType, band, location, notes, isAvailable, id);
 
     if (result.changes === 0) {
       return c.json({ error: '未找到该 Wi-Fi 配置' }, 404);
@@ -149,6 +156,38 @@ wifiRoutes.put('/:id', requireAdmin, async (c) => {
     }
     throw err;
   }
+});
+
+wifiRoutes.patch('/:id/availability', requireAdmin, async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id)) return c.json({ error: '无效的 Wi-Fi ID' }, 400);
+
+  const body = await c.req.json<{ is_available?: boolean | number }>();
+  const isAvailable = body.is_available ? 1 : 0;
+
+  const db = getDb();
+  const result = db
+    .prepare(
+      `UPDATE wifi_networks SET is_available = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
+    )
+    .run(isAvailable, id);
+
+  if (result.changes === 0) {
+    return c.json({ error: '未找到该 Wi-Fi 配置' }, 404);
+  }
+
+  const updated = db
+    .prepare(
+      `
+      SELECT w.*, COUNT(d.id) AS device_count
+      FROM wifi_networks w
+      LEFT JOIN devices d ON d.wifi_id = w.id
+      WHERE w.id = ?
+      GROUP BY w.id
+    `
+    )
+    .get(id);
+  return c.json({ item: updated });
 });
 
 wifiRoutes.delete('/:id', requireAdmin, (c) => {

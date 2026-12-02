@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import {
+  Ban,
+  CheckCircle2,
   Copy,
   Eye,
   EyeOff,
@@ -10,6 +12,7 @@ import {
   Smartphone,
   Trash2,
   Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { WifiNetwork } from '@/types';
@@ -41,6 +44,7 @@ interface WifiManagerViewProps {
   isAdmin: boolean;
   onAddWifi: () => void;
   onEditWifi: (wifi: WifiNetwork) => void;
+  onToggleAvailability: (wifi: WifiNetwork, isAvailable: boolean) => Promise<void>;
   onDeleteWifi: (wifi: WifiNetwork) => Promise<void>;
   onOpenQr: (target: WifiReconnectTarget) => void;
   onSelectWifiDevices: (wifiId: number) => void;
@@ -51,6 +55,7 @@ export function WifiManagerView({
   isAdmin,
   onAddWifi,
   onEditWifi,
+  onToggleAvailability,
   onDeleteWifi,
   onOpenQr,
   onSelectWifiDevices,
@@ -103,14 +108,30 @@ export function WifiManagerView({
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {wifiList.map((wifi) => {
             const isRevealed = revealedIds.has(wifi.id);
+            const available = Boolean(wifi.is_available);
             return (
-              <Card key={wifi.id} className="flex flex-col justify-between">
+              <Card
+                key={wifi.id}
+                className={`flex flex-col justify-between ${
+                  !available ? 'border-rose-300 bg-rose-50/25' : ''
+                }`}
+              >
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <CardTitle className="flex items-center gap-2 text-base">
-                        <Wifi className="h-4 w-4 text-primary shrink-0" />
-                        <span className="truncate font-mono">{wifi.ssid}</span>
+                        {available ? (
+                          <Wifi className="h-4 w-4 text-primary shrink-0" />
+                        ) : (
+                          <WifiOff className="h-4 w-4 text-rose-600 shrink-0" />
+                        )}
+                        <span
+                          className={`truncate font-mono ${
+                            !available ? 'text-muted-foreground line-through' : ''
+                          }`}
+                        >
+                          {wifi.ssid}
+                        </span>
                       </CardTitle>
                       {wifi.location && (
                         <CardDescription className="flex items-center gap-1 mt-1.5 text-xs">
@@ -119,7 +140,10 @@ export function WifiManagerView({
                         </CardDescription>
                       )}
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
+                      <Badge variant={available ? 'success' : 'danger'}>
+                        {available ? '可用' : '不可用'}
+                      </Badge>
                       <Badge variant="secondary">{wifi.band}</Badge>
                       <Badge variant="outline">
                         {wifi.security_type === 'nopass' ? '无密码' : wifi.security_type}
@@ -207,6 +231,29 @@ export function WifiManagerView({
 
                     {isAdmin && (
                       <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className={`h-7 px-2 text-xs ${
+                            available
+                              ? 'border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700'
+                              : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                          }`}
+                          onClick={() => void onToggleAvailability(wifi, !available)}
+                          title={available ? '设为不可用（禁止手机选择）' : '恢复可用'}
+                        >
+                          {available ? (
+                            <>
+                              <Ban className="h-3.5 w-3.5" />
+                              停用
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              启用
+                            </>
+                          )}
+                        </Button>
                         <Button
                           size="icon"
                           variant="ghost"

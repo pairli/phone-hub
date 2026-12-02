@@ -78,6 +78,7 @@ export const api = {
       band: WifiBand;
       location: string;
       notes: string;
+      is_available?: boolean;
     }) =>
       request<{ item: WifiNetwork }>('/api/wifi', {
         method: 'POST',
@@ -92,11 +93,17 @@ export const api = {
         band: WifiBand;
         location: string;
         notes: string;
+        is_available?: boolean;
       }
     ) =>
       request<{ item: WifiNetwork }>(`/api/wifi/${id}`, {
         method: 'PUT',
         body: JSON.stringify(payload),
+      }),
+    updateAvailability: (id: number, is_available: boolean) =>
+      request<{ item: WifiNetwork }>(`/api/wifi/${id}/availability`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_available }),
       }),
     remove: (id: number) =>
       request<{ ok: boolean }>(`/api/wifi/${id}`, { method: 'DELETE' }),

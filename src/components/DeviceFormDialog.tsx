@@ -108,7 +108,8 @@ export function DeviceFormDialog({
       setRackName(prefillSlot.rackName);
       setRowIndex(String(prefillSlot.row));
       setColIndex(String(prefillSlot.col));
-      setWifiId(wifiList[0] ? String(wifiList[0].id) : 'none');
+      const firstAvailableWifi = wifiList.find((w) => Boolean(w.is_available));
+      setWifiId(firstAvailableWifi ? String(firstAvailableWifi.id) : 'none');
       setModel('');
       setNotes('');
     } else {
@@ -122,7 +123,8 @@ export function DeviceFormDialog({
       setRackName(racks[0]?.name || '1号手机架');
       setRowIndex('');
       setColIndex('');
-      setWifiId(wifiList[0] ? String(wifiList[0].id) : 'none');
+      const firstAvailableWifi = wifiList.find((w) => Boolean(w.is_available));
+      setWifiId(firstAvailableWifi ? String(firstAvailableWifi.id) : 'none');
       setModel('');
       setNotes('');
     }
@@ -340,11 +342,20 @@ export function DeviceFormDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">暂未绑定 Wi-Fi</SelectItem>
-                {wifiList.map((w) => (
-                  <SelectItem key={w.id} value={String(w.id)}>
-                    {w.ssid} ({w.band})
-                  </SelectItem>
-                ))}
+                {wifiList.map((w) => {
+                  const available = Boolean(w.is_available);
+                  const isCurrentEditingWifi = editing?.wifi_id === w.id;
+                  return (
+                    <SelectItem
+                      key={w.id}
+                      value={String(w.id)}
+                      disabled={!available && !isCurrentEditingWifi}
+                    >
+                      {w.ssid} ({w.band})
+                      {!available ? ' · 不可用' : ''}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>

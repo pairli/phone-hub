@@ -34,6 +34,7 @@ export function getDb(): DatabaseSync {
       band TEXT NOT NULL DEFAULT 'Dual' CHECK (band IN ('2.4G', '5G', 'Dual')),
       location TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
+      is_available INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
@@ -100,6 +101,12 @@ export function getDb(): DatabaseSync {
   }
   if (!colNames.has('is_damaged')) {
     db.exec('ALTER TABLE devices ADD COLUMN is_damaged INTEGER NOT NULL DEFAULT 0');
+  }
+
+  const wifiCols = db.prepare('PRAGMA table_info(wifi_networks)').all() as { name: string }[];
+  const wifiColNames = new Set(wifiCols.map((c) => c.name));
+  if (!wifiColNames.has('is_available')) {
+    db.exec('ALTER TABLE wifi_networks ADD COLUMN is_available INTEGER NOT NULL DEFAULT 1');
   }
 
   // Ensure at least one default rack exists if racks table is empty

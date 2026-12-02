@@ -46,7 +46,8 @@ const SELECT_DEVICE_SQL = `
     w.security_type AS wifi_security_type,
     w.band AS wifi_band,
     w.location AS wifi_location,
-    w.notes AS wifi_notes
+    w.notes AS wifi_notes,
+    w.is_available AS wifi_is_available
   FROM devices d
   LEFT JOIN wifi_networks w ON d.wifi_id = w.id
 `;
@@ -411,6 +412,18 @@ deviceRoutes.post('/', requireAdmin, async (c) => {
   const db = getDb();
   ensureRackExists(db, rackName);
 
+  if (wifiId !== null) {
+    const wifiRow = db
+      .prepare('SELECT id, ssid, is_available FROM wifi_networks WHERE id = ?')
+      .get(wifiId) as { id: number; ssid: string; is_available: number } | undefined;
+    if (!wifiRow) {
+      return c.json({ error: '所选 Wi-Fi 不存在' }, 400);
+    }
+    if (!wifiRow.is_available) {
+      return c.json({ error: `Wi-Fi「${wifiRow.ssid}」当前不可用，无法选择` }, 400);
+    }
+  }
+
   // Check slot occupancy conflict if coordinates provided
   if (rowIndex !== null && colIndex !== null) {
     const occupied = db
@@ -519,6 +532,25 @@ deviceRoutes.put('/:id', requireAdmin, async (c) => {
 
   const db = getDb();
   ensureRackExists(db, rackName);
+
+  const currentDevice = db
+    .prepare('SELECT wifi_id FROM devices WHERE id = ?')
+    .get(id) as { wifi_id: number | null } | undefined;
+  if (!currentDevice) {
+    return c.json({ error: '未找到该设备' }, 404);
+  }
+
+  if (wifiId !== null && wifiId !== currentDevice.wifi_id) {
+    const wifiRow = db
+      .prepare('SELECT id, ssid, is_available FROM wifi_networks WHERE id = ?')
+      .get(wifiId) as { id: number; ssid: string; is_available: number } | undefined;
+    if (!wifiRow) {
+      return c.json({ error: '所选 Wi-Fi 不存在' }, 400);
+    }
+    if (!wifiRow.is_available) {
+      return c.json({ error: `Wi-Fi「${wifiRow.ssid}」当前不可用，无法选择` }, 400);
+    }
+  }
 
   if (rowIndex !== null && colIndex !== null) {
     const occupied = db
@@ -723,9 +755,14 @@ deviceRoutes.patch('/:id/wifi', async (c) => {
 
   const db = getDb();
   if (wifiId !== null) {
-    const exists = db.prepare('SELECT id FROM wifi_networks WHERE id = ?').get(wifiId);
-    if (!exists) {
+    const wifiRow = db
+      .prepare('SELECT id, ssid, is_available FROM wifi_networks WHERE id = ?')
+      .get(wifiId) as { id: number; ssid: string; is_available: number } | undefined;
+    if (!wifiRow) {
       return c.json({ error: '所选 Wi-Fi 不存在' }, 400);
+    }
+    if (!wifiRow.is_available) {
+      return c.json({ error: `Wi-Fi「${wifiRow.ssid}」当前不可用，无法选择` }, 400);
     }
   }
 

@@ -224,6 +224,7 @@ export function DevicesView({
                     {wifiList.map((w) => (
                       <SelectItem key={w.id} value={String(w.id)}>
                         {w.ssid}
+                        {!w.is_available ? ' (不可用)' : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -532,8 +533,23 @@ export function DevicesView({
                       <div className="flex items-center gap-1.5 min-w-0 text-xs">
                         {device.wifi_ssid ? (
                           <>
-                            <Wifi className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                            <span className="font-medium truncate">{device.wifi_ssid}</span>
+                            {device.wifi_is_available === 0 ? (
+                              <WifiOff className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                            ) : (
+                              <Wifi className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            )}
+                            <span
+                              className={`font-medium truncate ${
+                                device.wifi_is_available === 0 ? 'text-rose-600' : ''
+                              }`}
+                            >
+                              {device.wifi_ssid}
+                            </span>
+                            {device.wifi_is_available === 0 && (
+                              <Badge variant="danger" className="h-4 px-1 text-[10px] shrink-0">
+                                不可用
+                              </Badge>
+                            )}
                           </>
                         ) : (
                           <>
@@ -694,10 +710,23 @@ export function DevicesView({
                       {device.wifi_ssid ? (
                         <div className="flex items-center gap-2">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <Wifi className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                            <span className="font-medium text-sm truncate max-w-[160px]">
+                            {device.wifi_is_available === 0 ? (
+                              <WifiOff className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                            ) : (
+                              <Wifi className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            )}
+                            <span
+                              className={`font-medium text-sm truncate max-w-[140px] ${
+                                device.wifi_is_available === 0 ? 'text-rose-600' : ''
+                              }`}
+                            >
                               {device.wifi_ssid}
                             </span>
+                            {device.wifi_is_available === 0 && (
+                              <Badge variant="danger" className="h-4 px-1 text-[10px] shrink-0">
+                                不可用
+                              </Badge>
+                            )}
                           </div>
                           <Button
                             size="sm"

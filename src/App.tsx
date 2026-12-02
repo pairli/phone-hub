@@ -320,6 +320,20 @@ export function App() {
     }
   }
 
+  async function handleToggleWifiAvailability(wifi: WifiNetwork, isAvailable: boolean) {
+    try {
+      await api.wifi.updateAvailability(wifi.id, isAvailable);
+      toast.success(
+        isAvailable
+          ? `已将 Wi-Fi「${wifi.ssid}」恢复为可用`
+          : `已将 Wi-Fi「${wifi.ssid}」设为不可用`
+      );
+      await loadAll();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '更新 Wi-Fi 状态失败');
+    }
+  }
+
   async function handleDeleteWifi(wifi: WifiNetwork) {
     try {
       await api.wifi.remove(wifi.id);
@@ -629,6 +643,7 @@ export function App() {
                   setEditingWifi(wifi);
                   setWifiDialogOpen(true);
                 }}
+                onToggleAvailability={handleToggleWifiAvailability}
                 onDeleteWifi={handleDeleteWifi}
                 onOpenQr={setReconnectTarget}
                 onSelectWifiDevices={(wifiId) => {

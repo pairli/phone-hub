@@ -36,6 +36,7 @@ export function WifiFormDialog({ open, editing, onClose, onSaved }: WifiFormDial
   const [showPwd, setShowPwd] = useState(false);
   const [securityType, setSecurityType] = useState<WifiSecurityType>('WPA');
   const [band, setBand] = useState<WifiBand>('Dual');
+  const [isAvailable, setIsAvailable] = useState(true);
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
@@ -48,6 +49,7 @@ export function WifiFormDialog({ open, editing, onClose, onSaved }: WifiFormDial
       setPassword(editing.password);
       setSecurityType(editing.security_type);
       setBand(editing.band);
+      setIsAvailable(Boolean(editing.is_available));
       setLocation(editing.location);
       setNotes(editing.notes);
     } else {
@@ -55,6 +57,7 @@ export function WifiFormDialog({ open, editing, onClose, onSaved }: WifiFormDial
       setPassword('');
       setSecurityType('WPA');
       setBand('Dual');
+      setIsAvailable(true);
       setLocation('');
       setNotes('');
     }
@@ -74,6 +77,7 @@ export function WifiFormDialog({ open, editing, onClose, onSaved }: WifiFormDial
         password: securityType === 'nopass' ? '' : password,
         security_type: securityType,
         band,
+        is_available: isAvailable,
         location: location.trim(),
         notes: notes.trim(),
       };
@@ -117,7 +121,7 @@ export function WifiFormDialog({ open, editing, onClose, onSaved }: WifiFormDial
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <Label>加密方式</Label>
               <Select
@@ -145,6 +149,22 @@ export function WifiFormDialog({ open, editing, onClose, onSaved }: WifiFormDial
                   <SelectItem value="5G">5G</SelectItem>
                   <SelectItem value="2.4G">2.4G</SelectItem>
                   <SelectItem value="Dual">双频 (2.4G / 5G)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>状态</Label>
+              <Select
+                value={isAvailable ? 'available' : 'unavailable'}
+                onValueChange={(v) => setIsAvailable(v === 'available')}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="available">可用</SelectItem>
+                  <SelectItem value="unavailable">不可用（禁止选择）</SelectItem>
                 </SelectContent>
               </Select>
             </div>

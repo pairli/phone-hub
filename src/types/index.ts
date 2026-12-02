@@ -29,6 +29,7 @@ export interface WifiNetwork {
   band: WifiBand;
   location: string;
   notes: string;
+  is_available: number | boolean;
   device_count: number;
   created_at: string;
   updated_at: string;
@@ -62,6 +63,7 @@ export interface Device {
   wifi_band: WifiBand | null;
   wifi_location: string | null;
   wifi_notes: string | null;
+  wifi_is_available: number | boolean | null;
 }
 
 export interface DashboardStats {

@@ -598,12 +598,14 @@ export function RackVisualView({
                               <div
                                 className={cn(
                                   'flex items-center gap-1 rounded px-1 py-0.5 text-[9px] font-medium',
-                                  device.wifi_ssid
-                                    ? 'bg-zinc-100 text-zinc-700'
-                                    : 'bg-zinc-100/70 text-zinc-400'
+                                  device.wifi_ssid && device.wifi_is_available === 0
+                                    ? 'bg-rose-100 text-rose-700'
+                                    : device.wifi_ssid
+                                      ? 'bg-zinc-100 text-zinc-700'
+                                      : 'bg-zinc-100/70 text-zinc-400'
                                 )}
                               >
-                                {device.wifi_ssid ? (
+                                {device.wifi_ssid && device.wifi_is_available !== 0 ? (
                                   <Wifi className="h-2.5 w-2.5 shrink-0" />
                                 ) : (
                                   <WifiOff className="h-2.5 w-2.5 shrink-0" />
@@ -878,18 +880,29 @@ export function RackVisualView({
                             <div
                               className={cn(
                                 'mt-auto flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-medium',
-                                device.wifi_ssid
-                                  ? 'bg-zinc-100 text-zinc-700 group-hover:bg-zinc-900 group-hover:text-white transition-colors'
-                                  : 'bg-zinc-100/70 text-zinc-400'
+                                device.wifi_ssid && device.wifi_is_available === 0
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : device.wifi_ssid
+                                    ? 'bg-zinc-100 text-zinc-700 group-hover:bg-zinc-900 group-hover:text-white transition-colors'
+                                    : 'bg-zinc-100/70 text-zinc-400'
                               )}
+                              title={
+                                device.wifi_ssid && device.wifi_is_available === 0
+                                  ? `Wi-Fi「${device.wifi_ssid}」当前不可用，请切换`
+                                  : undefined
+                              }
                             >
-                              {device.wifi_ssid ? (
+                              {device.wifi_ssid && device.wifi_is_available !== 0 ? (
                                 <Wifi className="h-3 w-3 shrink-0" />
                               ) : (
                                 <WifiOff className="h-3 w-3 shrink-0" />
                               )}
                               <span className="truncate">
-                                {device.wifi_ssid || '未绑定'}
+                                {device.wifi_ssid
+                                  ? device.wifi_is_available === 0
+                                    ? `${device.wifi_ssid} (不可用)`
+                                    : device.wifi_ssid
+                                  : '未绑定'}
                               </span>
                             </div>
 

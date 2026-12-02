@@ -609,10 +609,23 @@ export function WifiReconnectDialog({
                     <button
                       type="button"
                       onClick={() => setActiveTab('wifi')}
-                      className="inline-flex items-center gap-1 font-medium text-primary hover:underline cursor-pointer"
+                      className={`inline-flex items-center gap-1.5 font-medium hover:underline cursor-pointer ${
+                        device.wifi_ssid && device.wifi_is_available === 0
+                          ? 'text-rose-600'
+                          : 'text-primary'
+                      }`}
                     >
-                      <Wifi className="h-3.5 w-3.5" />
+                      {device.wifi_ssid && device.wifi_is_available === 0 ? (
+                        <WifiOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Wifi className="h-3.5 w-3.5" />
+                      )}
                       <span>{device.wifi_ssid || '未设置，去选择'}</span>
+                      {device.wifi_ssid && device.wifi_is_available === 0 && (
+                        <Badge variant="danger" className="h-4 px-1 text-[10px]">
+                          不可用
+                        </Badge>
+                      )}
                     </button>
                   </div>
                 </div>
@@ -748,6 +761,15 @@ export function WifiReconnectDialog({
 
               {/* TAB 2: Wi-Fi Info & QR */}
               <TabsContent value="wifi" className="space-y-3 mt-3">
+                {device.wifi_ssid && device.wifi_is_available === 0 && (
+                  <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>
+                      当前 Wi-Fi「<strong>{device.wifi_ssid}</strong>」已被设为不可用，请切换其他可用 Wi-Fi。
+                    </span>
+                  </div>
+                )}
+
                 <div className="space-y-1.5">
                   <Label className="text-xs text-muted-foreground">连接的 Wi-Fi</Label>
                   <Select
@@ -760,11 +782,19 @@ export function WifiReconnectDialog({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">暂未绑定</SelectItem>
-                      {wifiList.map((w) => (
-                        <SelectItem key={w.id} value={String(w.id)}>
-                          {w.ssid} ({w.band})
-                        </SelectItem>
-                      ))}
+                      {wifiList.map((w) => {
+                        const available = Boolean(w.is_available);
+                        return (
+                          <SelectItem
+                            key={w.id}
+                            value={String(w.id)}
+                            disabled={!available}
+                          >
+                            {w.ssid} ({w.band})
+                            {!available ? ' · 不可用' : ''}
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>
