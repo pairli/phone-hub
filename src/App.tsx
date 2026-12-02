@@ -58,6 +58,7 @@ export function App() {
   const [dutyOnly, setDutyOnly] = useState(false);
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [expiringOnly, setExpiringOnly] = useState(false);
+  const [damagedOnly, setDamagedOnly] = useState(false);
 
   // Dialog states
   const [deviceDialogOpen, setDeviceDialogOpen] = useState(false);
@@ -135,6 +136,7 @@ export function App() {
             wifi_id: wifiFilter,
             duty: dutyOnly,
             overdue: overdueOnly,
+            damaged: damagedOnly,
           }),
         ]);
       setStats(statsRes);
@@ -147,7 +149,7 @@ export function App() {
     } finally {
       setLoadingData(false);
     }
-  }, [auth.authenticated, search, rackFilter, wifiFilter, dutyOnly, overdueOnly]);
+  }, [auth.authenticated, search, rackFilter, wifiFilter, dutyOnly, overdueOnly, damagedOnly]);
 
   useEffect(() => {
     if (!auth.authenticated) return;
@@ -174,9 +176,15 @@ export function App() {
   async function handleToggleDuty(deviceId: number, tonightDuty: boolean) {
     try {
       const res = await api.devices.updateDuty(deviceId, tonightDuty);
-      if (tonightDuty && res.item.is_overdue) {
+      if (tonightDuty && (res.item.is_overdue || res.item.is_damaged)) {
+        const reasons = [
+          res.item.is_damaged ? '损坏/维修' : '',
+          res.item.is_overdue ? '欠费' : '',
+        ]
+          .filter(Boolean)
+          .join('、');
         toast.warning(
-          `已设为「今晚接听」，但注意 ${res.item.device_code} 当前已标记欠费！`
+          `已设为「今晚接听」，但注意 ${res.item.device_code} 当前已标记${reasons}！`
         );
       } else {
         toast.success(
@@ -211,6 +219,25 @@ export function App() {
       return res.item;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '更新欠费状态失败');
+      return null;
+    }
+  }
+
+  async function handleToggleDamaged(deviceId: number, isDamaged: boolean) {
+    try {
+      const res = await api.devices.updateDamaged(deviceId, isDamaged);
+      toast.success(
+        isDamaged
+          ? `已将 ${res.item.device_code} 标记为「损坏 / 维修」`
+          : `已取消 ${res.item.device_code} 的维修标记`
+      );
+      setReconnectTarget((prev) =>
+        prev?.device?.id === deviceId ? toReconnectTarget(res.item) : prev
+      );
+      await loadAll();
+      return res.item;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '更新维修状态失败');
       return null;
     }
   }
@@ -534,21 +561,27 @@ export function App() {
               dutyOnly={dutyOnly}
               overdueOnly={overdueOnly}
               expiringOnly={expiringOnly}
+              damagedOnly={damagedOnly}
               tonightDutyCount={stats?.tonight_duty_devices ?? 0}
               overdueCount={stats?.overdue_devices ?? 0}
               expiringCount={renewalStats.total}
+              damagedCount={stats?.damaged_devices ?? 0}
               onSearchChange={setSearch}
               onRackFilterChange={setRackFilter}
               onWifiFilterChange={setWifiFilter}
               onDutyOnlyChange={setDutyOnly}
               onOverdueOnlyChange={setOverdueOnly}
               onExpiringOnlyChange={setExpiringOnly}
+              onDamagedOnlyChange={setDamagedOnly}
               onClearAllDuty={handleClearAllDuty}
               onToggleDuty={async (id, duty) => {
                 await handleToggleDuty(id, duty);
               }}
               onToggleOverdue={async (id, overdue) => {
                 await handleToggleOverdue(id, overdue);
+              }}
+              onToggleDamaged={async (id, damaged) => {
+                await handleToggleDamaged(id, damaged);
               }}
               onAddDevice={() => {
                 setEditingDevice(null);
@@ -643,6 +676,7 @@ export function App() {
         onClose={() => setReconnectTarget(null)}
         onToggleDuty={handleToggleDuty}
         onToggleOverdue={handleToggleOverdue}
+        onToggleDamaged={handleToggleDamaged}
         onUpdateNotes={handleUpdateNotes}
         onChangeWifi={handleChangeDeviceWifi}
         onMoveDevice={async (deviceId, targetRack, targetRow, targetCol) => {

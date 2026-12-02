@@ -37,6 +37,7 @@ const SELECT_DEVICE_SQL = `
     d.status,
     d.tonight_duty,
     d.is_overdue,
+    d.is_damaged,
     d.notes,
     d.created_at,
     d.updated_at,
@@ -83,6 +84,7 @@ deviceRoutes.get('/', (c) => {
   const status = (c.req.query('status') ?? '').trim();
   const duty = (c.req.query('duty') ?? '').trim();
   const overdue = (c.req.query('overdue') ?? '').trim();
+  const damaged = (c.req.query('damaged') ?? '').trim();
 
   const clauses: string[] = [];
   const params: (string | number)[] = [];
@@ -129,6 +131,10 @@ deviceRoutes.get('/', (c) => {
 
   if (overdue === '1' || overdue === 'true') {
     clauses.push('d.is_overdue = 1');
+  }
+
+  if (damaged === '1' || damaged === 'true') {
+    clauses.push('d.is_damaged = 1');
   }
 
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
@@ -187,6 +193,7 @@ deviceRoutes.get('/export', async (c) => {
       status: String(r.status ?? 'online'),
       tonight_duty: Boolean(r.tonight_duty),
       is_overdue: Boolean(r.is_overdue),
+      is_damaged: Boolean(r.is_damaged),
       notes: String(r.notes ?? ''),
     }));
   }
@@ -647,6 +654,28 @@ deviceRoutes.patch('/:id/overdue', requireAdmin, async (c) => {
       `UPDATE devices SET is_overdue = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
     )
     .run(overdueVal, id);
+
+  if (result.changes === 0) {
+    return c.json({ error: '未找到该设备' }, 404);
+  }
+
+  const updated = db.prepare(`${SELECT_DEVICE_SQL} WHERE d.id = ?`).get(id);
+  return c.json({ item: updated });
+});
+
+deviceRoutes.patch('/:id/damaged', async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id)) return c.json({ error: '无效的设备 ID' }, 400);
+
+  const body = await c.req.json<{ is_damaged?: boolean | number }>();
+  const damagedVal = body.is_damaged ? 1 : 0;
+
+  const db = getDb();
+  const result = db
+    .prepare(
+      `UPDATE devices SET is_damaged = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
+    )
+    .run(damagedVal, id);
 
   if (result.changes === 0) {
     return c.json({ error: '未找到该设备' }, 404);

@@ -110,6 +110,7 @@ export const api = {
       status?: string;
       duty?: boolean;
       overdue?: boolean;
+      damaged?: boolean;
     }) => {
       const qs = new URLSearchParams();
       if (params?.q) qs.set('q', params.q);
@@ -118,6 +119,7 @@ export const api = {
       if (params?.status && params.status !== 'all') qs.set('status', params.status);
       if (params?.duty) qs.set('duty', '1');
       if (params?.overdue) qs.set('overdue', '1');
+      if (params?.damaged) qs.set('damaged', '1');
       const query = qs.toString();
       return request<{ items: Device[]; racks: string[] }>(
         `/api/devices${query ? `?${query}` : ''}`
@@ -182,6 +184,11 @@ export const api = {
       request<{ item: Device }>(`/api/devices/${id}/overdue`, {
         method: 'PATCH',
         body: JSON.stringify({ is_overdue }),
+      }),
+    updateDamaged: (id: number, is_damaged: boolean) =>
+      request<{ item: Device }>(`/api/devices/${id}/damaged`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_damaged }),
       }),
     updateNotes: (id: number, notes: string) =>
       request<{ item: Device }>(`/api/devices/${id}/notes`, {

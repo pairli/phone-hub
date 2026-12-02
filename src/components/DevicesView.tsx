@@ -17,6 +17,7 @@ import {
   Trash2,
   Wifi,
   WifiOff,
+  Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Device, RackConfig, WifiNetwork } from '@/types';
@@ -73,18 +74,22 @@ interface DevicesViewProps {
   dutyOnly: boolean;
   overdueOnly: boolean;
   expiringOnly: boolean;
+  damagedOnly: boolean;
   tonightDutyCount: number;
   overdueCount: number;
   expiringCount: number;
+  damagedCount: number;
   onSearchChange: (val: string) => void;
   onRackFilterChange: (val: string) => void;
   onWifiFilterChange: (val: string) => void;
   onDutyOnlyChange: (val: boolean) => void;
   onOverdueOnlyChange: (val: boolean) => void;
   onExpiringOnlyChange: (val: boolean) => void;
+  onDamagedOnlyChange: (val: boolean) => void;
   onClearAllDuty: () => Promise<void>;
   onToggleDuty: (deviceId: number, tonightDuty: boolean) => Promise<void>;
   onToggleOverdue: (deviceId: number, isOverdue: boolean) => Promise<void>;
+  onToggleDamaged: (deviceId: number, isDamaged: boolean) => Promise<void>;
   onAddDevice: () => void;
   onAddAtSlot: (rackName: string, row: number, col: number) => void;
   onMoveDevice: (
@@ -113,18 +118,22 @@ export function DevicesView({
   dutyOnly,
   overdueOnly,
   expiringOnly,
+  damagedOnly,
   tonightDutyCount,
   overdueCount,
   expiringCount,
+  damagedCount,
   onSearchChange,
   onRackFilterChange,
   onWifiFilterChange,
   onDutyOnlyChange,
   onOverdueOnlyChange,
   onExpiringOnlyChange,
+  onDamagedOnlyChange,
   onClearAllDuty,
   onToggleDuty,
   onToggleOverdue,
+  onToggleDamaged,
   onAddDevice,
   onAddAtSlot,
   onMoveDevice,
@@ -170,7 +179,8 @@ export function DevicesView({
     wifiFilter !== 'all' ||
     dutyOnly ||
     overdueOnly ||
-    expiringOnly;
+    expiringOnly ||
+    damagedOnly;
 
   return (
     <div className="space-y-4">
@@ -266,6 +276,21 @@ export function DevicesView({
                   到期提醒 ({expiringCount})
                 </Button>
 
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={damagedOnly ? 'default' : 'outline'}
+                  onClick={() => onDamagedOnlyChange(!damagedOnly)}
+                  className={
+                    damagedOnly
+                      ? 'bg-zinc-700 hover:bg-zinc-800 text-white'
+                      : 'border-zinc-300 text-zinc-700 hover:bg-zinc-100'
+                  }
+                >
+                  <Wrench className="h-3.5 w-3.5" />
+                  损坏/维修 ({damagedCount})
+                </Button>
+
                 {tonightDutyCount > 0 && (
                   <Button
                     type="button"
@@ -291,6 +316,7 @@ export function DevicesView({
                       onDutyOnlyChange(false);
                       onOverdueOnlyChange(false);
                       onExpiringOnlyChange(false);
+                      onDamagedOnlyChange(false);
                     }}
                   >
                     重置筛选
@@ -349,7 +375,8 @@ export function DevicesView({
             wifiFilter !== 'all' ||
             dutyOnly ||
             overdueOnly ||
-            expiringOnly
+            expiringOnly ||
+            damagedOnly
           }
           rackFilter={rackFilter}
           isAdmin={isAdmin}
@@ -383,13 +410,15 @@ export function DevicesView({
                 <Card
                   key={device.id}
                   className={
-                    device.is_overdue || renewal.state === 'expired'
-                      ? 'border-rose-400 bg-rose-50/25'
-                      : renewal.state === 'soon'
-                        ? 'border-amber-400 bg-amber-50/25'
-                        : device.tonight_duty
-                          ? 'border-violet-400 bg-violet-50/25'
-                          : undefined
+                    device.is_damaged
+                      ? 'border-dashed border-zinc-400 bg-zinc-100/60'
+                      : device.is_overdue || renewal.state === 'expired'
+                        ? 'border-rose-400 bg-rose-50/25'
+                        : renewal.state === 'soon'
+                          ? 'border-amber-400 bg-amber-50/25'
+                          : device.tonight_duty
+                            ? 'border-violet-400 bg-violet-50/25'
+                            : undefined
                   }
                 >
                   <CardContent className="p-3.5 space-y-2.5">
@@ -403,6 +432,12 @@ export function DevicesView({
                             {device.rack_name}
                             {device.shelf_slot ? ` · ${device.shelf_slot}` : ''}
                           </Badge>
+                          {Boolean(device.is_damaged) && (
+                            <Badge variant="secondary" className="gap-1 text-[11px] bg-zinc-200 text-zinc-800">
+                              <Wrench className="h-3 w-3" />
+                              损坏/维修
+                            </Badge>
+                          )}
                           {Boolean(device.is_overdue) && (
                             <Badge variant="danger" className="gap-1 text-[11px]">
                               <AlertCircle className="h-3 w-3" />
@@ -558,11 +593,13 @@ export function DevicesView({
                   <TableRow
                     key={device.id}
                     className={
-                      device.is_overdue || renewal.state === 'expired'
-                        ? 'bg-rose-50/35'
-                        : renewal.state === 'soon'
-                          ? 'bg-amber-50/35'
-                          : undefined
+                      device.is_damaged
+                        ? 'bg-zinc-100/70'
+                        : device.is_overdue || renewal.state === 'expired'
+                          ? 'bg-rose-50/35'
+                          : renewal.state === 'soon'
+                            ? 'bg-amber-50/35'
+                            : undefined
                     }
                   >
                     <TableCell>
@@ -705,6 +742,35 @@ export function DevicesView({
                             >
                               <PhoneCall className="h-3 w-3" />
                               设为接听
+                            </Badge>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void onToggleDamaged(device.id, !Boolean(device.is_damaged))
+                          }
+                          className="cursor-pointer"
+                          title={
+                            device.is_damaged ? '点击取消损坏/维修标记' : '点击标记损坏/维修'
+                          }
+                        >
+                          {device.is_damaged ? (
+                            <Badge
+                              variant="secondary"
+                              className="gap-1 bg-zinc-700 text-white"
+                            >
+                              <Wrench className="h-3 w-3" />
+                              损坏/维修
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 text-muted-foreground hover:border-zinc-400 hover:text-zinc-800"
+                            >
+                              <Wrench className="h-3 w-3" />
+                              标维修
                             </Badge>
                           )}
                         </button>

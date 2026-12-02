@@ -56,6 +56,7 @@ export function getDb(): DatabaseSync {
       status TEXT NOT NULL DEFAULT 'online' CHECK (status IN ('online', 'offline', 'maintenance')),
       tonight_duty INTEGER NOT NULL DEFAULT 0,
       is_overdue INTEGER NOT NULL DEFAULT 0,
+      is_damaged INTEGER NOT NULL DEFAULT 0,
       notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
@@ -96,6 +97,9 @@ export function getDb(): DatabaseSync {
   }
   if (!colNames.has('is_overdue')) {
     db.exec('ALTER TABLE devices ADD COLUMN is_overdue INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!colNames.has('is_damaged')) {
+    db.exec('ALTER TABLE devices ADD COLUMN is_damaged INTEGER NOT NULL DEFAULT 0');
   }
 
   // Ensure at least one default rack exists if racks table is empty

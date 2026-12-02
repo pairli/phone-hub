@@ -52,6 +52,7 @@ export interface Device {
   status: DeviceStatus;
   tonight_duty: number | boolean;
   is_overdue: number | boolean;
+  is_damaged: number | boolean;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -71,6 +72,7 @@ export interface DashboardStats {
   tonight_duty_devices: number;
   tonight_duty_offline: number;
   overdue_devices: number;
+  damaged_devices: number;
   total_racks: number;
   total_slots: number;
   total_wifi: number;

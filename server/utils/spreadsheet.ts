@@ -17,6 +17,7 @@ export interface ExportDeviceRow {
   status: string;
   tonight_duty?: boolean;
   is_overdue?: boolean;
+  is_damaged?: boolean;
   notes: string;
 }
 
@@ -54,6 +55,7 @@ const HEADERS = [
   { key: 'model', label: '机型', width: 18 },
   { key: 'tonight_duty', label: '今晚接听', width: 12 },
   { key: 'is_overdue', label: '是否欠费', width: 12 },
+  { key: 'is_damaged', label: '损坏/维修', width: 12 },
   { key: 'notes', label: '备注', width: 28 },
 ] as const;
 
@@ -101,6 +103,7 @@ export function buildCsv(rows: ExportDeviceRow[]): string {
       row.model,
       row.tonight_duty ? '是' : '否',
       row.is_overdue ? '是' : '否',
+      row.is_damaged ? '是' : '否',
       row.notes,
     ]
       .map(escapeCsvCell)
@@ -151,6 +154,7 @@ export async function buildXlsx(rows: ExportDeviceRow[]): Promise<Buffer> {
       model: row.model,
       tonight_duty: row.tonight_duty ? '是' : '否',
       is_overdue: row.is_overdue ? '是' : '否',
+      is_damaged: row.is_damaged ? '是' : '否',
       notes: row.notes,
     });
   }

@@ -18,6 +18,7 @@ import {
   Trash2,
   Wifi,
   WifiOff,
+  Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Device, RackConfig, WifiNetwork, WifiSecurityType } from '@/types';
@@ -78,6 +79,7 @@ interface WifiReconnectDialogProps {
   onClose: () => void;
   onToggleDuty?: (deviceId: number, tonightDuty: boolean) => Promise<Device | null>;
   onToggleOverdue?: (deviceId: number, isOverdue: boolean) => Promise<Device | null>;
+  onToggleDamaged?: (deviceId: number, isDamaged: boolean) => Promise<Device | null>;
   onUpdateNotes?: (deviceId: number, notes: string) => Promise<Device | null>;
   onChangeWifi?: (deviceId: number, wifiId: number | null) => Promise<Device | null>;
   onMoveDevice?: (
@@ -98,6 +100,7 @@ export function WifiReconnectDialog({
   onClose,
   onToggleDuty,
   onToggleOverdue,
+  onToggleDamaged,
   onUpdateNotes,
   onChangeWifi,
   onMoveDevice,
@@ -113,6 +116,7 @@ export function WifiReconnectDialog({
   >(null);
   const [updatingDuty, setUpdatingDuty] = useState(false);
   const [updatingOverdue, setUpdatingOverdue] = useState(false);
+  const [updatingDamaged, setUpdatingDamaged] = useState(false);
   const [notesDraft, setNotesDraft] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
   const [updatingWifi, setUpdatingWifi] = useState(false);
@@ -202,6 +206,16 @@ export function WifiReconnectDialog({
       await onToggleOverdue(device.id, !Boolean(device.is_overdue));
     } finally {
       setUpdatingOverdue(false);
+    }
+  }
+
+  async function handleDamagedToggle() {
+    if (!device || !onToggleDamaged) return;
+    setUpdatingDamaged(true);
+    try {
+      await onToggleDamaged(device.id, !Boolean(device.is_damaged));
+    } finally {
+      setUpdatingDamaged(false);
     }
   }
 
@@ -395,6 +409,12 @@ export function WifiReconnectDialog({
                   <Badge variant="duty" className="gap-1">
                     <PhoneCall className="h-3 w-3" />
                     今晚接听
+                  </Badge>
+                )}
+                {Boolean(device.is_damaged) && (
+                  <Badge variant="secondary" className="gap-1 bg-zinc-200 text-zinc-800">
+                    <Wrench className="h-3 w-3" />
+                    损坏 / 维修
                   </Badge>
                 )}
                 {Boolean(device.is_overdue) && (
@@ -597,8 +617,8 @@ export function WifiReconnectDialog({
                   </div>
                 </div>
 
-                {/* Tonight duty & Admin-only overdue toggles */}
-                <div className={isAdmin ? 'grid grid-cols-2 gap-2' : undefined}>
+                {/* Tonight duty, Damaged/Repair, & Admin-only Overdue toggles */}
+                <div className="grid grid-cols-2 gap-2">
                   <Button
                     type="button"
                     size="sm"
@@ -615,6 +635,24 @@ export function WifiReconnectDialog({
                     {device.tonight_duty ? '取消今晚接听' : '设为今晚接听'}
                   </Button>
 
+                  {onToggleDamaged && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={device.is_damaged ? 'default' : 'outline'}
+                      disabled={updatingDamaged}
+                      onClick={handleDamagedToggle}
+                      className={`w-full h-9 text-xs justify-center ${
+                        device.is_damaged
+                          ? 'bg-zinc-700 hover:bg-zinc-800 text-white'
+                          : 'border-zinc-300 text-zinc-700 hover:bg-zinc-100'
+                      }`}
+                    >
+                      <Wrench className="h-4 w-4" />
+                      {device.is_damaged ? '取消维修标记' : '标记损坏 / 维修'}
+                    </Button>
+                  )}
+
                   {isAdmin && onToggleOverdue && (
                     <Button
                       type="button"
@@ -622,7 +660,7 @@ export function WifiReconnectDialog({
                       variant={device.is_overdue ? 'destructive' : 'outline'}
                       disabled={updatingOverdue}
                       onClick={handleOverdueToggle}
-                      className={`w-full h-9 text-xs justify-center ${
+                      className={`col-span-2 w-full h-9 text-xs justify-center ${
                         device.is_overdue
                           ? 'bg-rose-600 hover:bg-rose-700 text-white'
                           : 'border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700'
